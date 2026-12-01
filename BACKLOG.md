@@ -27,25 +27,23 @@ Status tags:
 
 ## Up next
 
-1. `[ready]` **Rejoin from another device.** Seats are tied to the browser that joined,
-   so a friend who switches laptops or clears their browser can't get back in. Let the
-   host generate a one-time "retake seat" link for any seat from the player list, which
-   moves that seat to whoever opens it. Test it in `e2e/run.ts`.
-2. `[ready]` **Raid announcement.** When raiders land, show everyone a short banner on
-   the board: raider strength vs. defense, who earned the Shield or which cities fell.
-   Right now it's only in the Chronicle, which is easy to miss.
-3. `[ready]` **Steal and discard feedback.** A toast to the victim ("Ana stole 1 Wool
-   from you"), and a brief highlight on the robber's new tile for everyone.
-4. `[ready]` **Subtle sound effects** for dice, building, and raids, using the existing
+1. `[ready]` **Subtle sound effects** for dice, building, and raids, using the existing
    Sound on/off toggle (WebAudio, no audio files).
-5. `[ready]` **More civ tile art.** Territory tiles use civ-specific trees, crops and
+2. `[ready]` **More civ tile art.** Territory tiles use civ-specific trees, crops and
    animals, but hills, mountains and desert still use the shared drawings. Give each civ
    its own take (e.g. Roman terracotta kilns, Japanese Fuji-style peaks, Persian
    qanats in the desert), keeping the art's current flat style and palette.
-6. `[needs decision]` **Easier hosting.** A permanent link (named Cloudflare tunnel,
+3. `[ready]` **Discard helper.** When a 7 makes you discard, add a "suggest" button
+   that pre-selects a sensible discard (keep what your next build needs), which you can
+   still edit before confirming.
+4. `[ready]` **Knight readiness at a glance.** In the action bar, show how many of your
+   knights can act this turn, and highlight them on the board when "Move knight" or
+   "Chase robber" is picked (the targets already appear; add a count and a hint when
+   none can act and why).
+5. `[needs decision]` **Easier hosting.** A permanent link (named Cloudflare tunnel,
    needs a domain) or cloud hosting so the host PC can be off. Only if the changing
    tunnel link is a real annoyance.
-7. `[needs decision]` **Civ perks.** Small asymmetric abilities per civilization. Only
+6. `[needs decision]` **Civ perks.** Small asymmetric abilities per civilization. Only
    after a few real games, and balance-tested.
 
 ## Not doing
@@ -54,6 +52,11 @@ Status tags:
 
 ## Done
 
+- `[done]` Rejoin from another device: one-time "Rejoin link" / "Switch device" links
+  that move a seat to a new browser and sign out the old one.
+- `[done]` Raid announcement banner for everyone (strength vs. defense and the outcome).
+- `[done]` Private notices when someone takes your cards, plus a highlight on the
+  robber's new tile.
 - `[done]` What just happened: floating "+N card" labels on production, glow on newly
   placed pieces, Chronicle grouped by turn.
 - `[done]` Better trading: everyone's accept/decline status, Counter button,

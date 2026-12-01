@@ -111,6 +111,8 @@ export function createGame(setupPlayers: SetupPlayer[], seed: number, opts: Part
     stats: emptyStats(setupPlayers.length),
     raiders,
     production: null,
+    lastRaid: null,
+    notices: [],
     rng: holder.rng,
     board,
     players: seats.map((p, i) => ({
@@ -171,6 +173,8 @@ export function upgradeState(s: GameState): GameState {
   s.stats ??= emptyStats(s.players.length);
   s.raiders ??= 'vikings';
   s.production ??= null;
+  s.lastRaid ??= null;
+  s.notices ??= [];
   return s;
 }
 
@@ -301,7 +305,7 @@ function runAuto(s: GameState, step: AutoStep): void {
       return production(s);
     case 'auto:sevenRobber':
       if (s.robberActive) pushFront(s, [{ kind: 'moveRobber', group: newGroup(s), player: s.current, source: 'seven' }]);
-      else log(s, null, 'The robber stays put until the barbarians first land.');
+      else log(s, null, 'The robber stays put until the raiders first land.');
       return;
   }
 }
@@ -326,41 +330,50 @@ function barbarianAttack(s: GameState): void {
   const contrib = s.players.map(() => 0);
   for (const k of Object.values(s.knights)) if (k.active) contrib[k.owner] += k.level;
   const defense = contrib.reduce((a, b) => a + b, 0);
-  log(s, null, `Barbarian strength ${strength} vs. defense ${defense}.`);
+  log(s, null, `Raider strength ${strength} vs. defense ${defense}.`);
   const decisions: Decision[] = [];
+  const raid: NonNullable<GameState['lastRaid']> = { seq: s.nextId++, strength, defense, outcome: 'empty', shield: null, tied: [], losers: [] };
 
   if (defense >= strength) {
     const max = Math.max(...contrib);
     if (max > 0) {
       const top = s.players.filter((p) => contrib[p.id] === max);
+      raid.outcome = 'defended';
       if (top.length === 1) {
         top[0].shields++;
+        raid.shield = top[0].id;
         log(s, top[0].id, `The island holds! ${top[0].name} earns a Shield of Pangea (+1 VP).`);
       } else {
         log(s, null, `The island holds! ${top.map((p) => p.name).join(' and ')} tie as top defenders and each take a progress card.`);
+        raid.tied = top.map((p) => p.id);
         const group = newGroup(s);
         if (TRACKS.some((t) => s.decks[t].length > 0)) for (const p of top) decisions.push({ kind: 'pickTrack', group, player: p.id });
       }
     } else {
-      log(s, null, 'The barbarians find nothing worth raiding and sail away.');
+      log(s, null, 'The raiders find nothing worth taking and leave.');
     }
   } else {
     const candidates = s.players.filter((p) => metropolisCandidates(s, p.id).length > 0);
     if (candidates.length === 0) {
-      log(s, null, 'The barbarians win, but there are no cities to sack.');
+      log(s, null, 'The raiders win, but there are no cities to sack.');
     } else {
       const min = Math.min(...candidates.map((p) => contrib[p.id]));
       const losers = candidates.filter((p) => contrib[p.id] === min);
+      raid.outcome = 'sacked';
+      raid.losers = losers.map((p) => p.id);
       const group = newGroup(s);
       for (const p of losers) {
         const cities = metropolisCandidates(s, p.id);
-        if (cities.length === 1) reduceCity(s, cities[0]);
-        else decisions.push({ kind: 'loseCity', group, player: p.id });
+        if (cities.length === 1) {
+          reduceCity(s, cities[0]);
+          notify(s, p.id, 'The raiders sacked your city. It is a settlement again.');
+        } else decisions.push({ kind: 'loseCity', group, player: p.id });
       }
-      log(s, null, `The barbarians sack the island! ${losers.map((p) => p.name).join(' and ')} each lose a city.`);
+      log(s, null, `The raiders sack the island! ${losers.map((p) => p.name).join(' and ')} each lose a city.`);
     }
   }
 
+  s.lastRaid = raid;
   for (const k of Object.values(s.knights)) k.active = false;
   s.barbarian.position = 0;
   s.barbarian.attacks++;
@@ -474,6 +487,12 @@ function log(s: GameState, player: number | null, text: string, only?: number[])
   if (s.log.length > MAX_LOG) s.log.splice(0, s.log.length - MAX_LOG);
 }
 
+/** A private message shown to one player as a toast. */
+function notify(s: GameState, to: number, text: string): void {
+  s.notices.push({ seq: s.nextId++, to, text });
+  if (s.notices.length > 40) s.notices.splice(0, s.notices.length - 40);
+}
+
 function updateLongestRoad(s: GameState): void {
   const lengths = s.players.map((p) => longestRoadLength(s, p.id));
   let holder = s.longestRoad;
@@ -517,6 +536,8 @@ function stealRandom(s: GameState, thief: number, victim: number): void {
       s.stats.lostToRobber[victim]++;
       log(s, thief, `${s.players[thief].name} steals a card from ${s.players[victim].name}.`);
       log(s, thief, `${s.players[thief].name} stole 1 ${CARD_NAMES[t]} from ${s.players[victim].name}.`, [thief, victim]);
+      notify(s, victim, `${s.players[thief].name} stole 1 ${CARD_NAMES[t]} from you.`);
+      notify(s, thief, `You stole 1 ${CARD_NAMES[t]} from ${s.players[victim].name}.`);
       return;
     }
     pick -= hand[t];
@@ -715,6 +736,7 @@ function handle(s: GameState, p: number, a: Action): void {
       const cards = exactCards(s, p, a.cards, d.count);
       takeDecision(s, p, 'giveCards');
       transfer(s, p, d.to, cards);
+      notify(s, d.to, `${s.players[p].name} gave you ${describeCards(cards)}.`);
       log(s, p, `${s.players[p].name} gives ${d.count} cards to ${s.players[d.to].name}.`);
       log(s, p, `${s.players[p].name} gave ${describeCards(cards)} to ${s.players[d.to].name}.`, [p, d.to]);
       return;
@@ -728,6 +750,7 @@ function handle(s: GameState, p: number, a: Action): void {
       if (s.players[p].hand[a.commodity] < 1) fail('You do not have that commodity.');
       takeDecision(s, p, 'harborLevyReturn');
       transfer(s, p, d.to, { [a.commodity]: 1 });
+      notify(s, d.to, `${s.players[p].name} gave you 1 ${CARD_NAMES[a.commodity]} for your resource.`);
       log(s, p, `${s.players[p].name} returns 1 ${CARD_NAMES[a.commodity]}.`);
       return;
     }
@@ -737,6 +760,7 @@ function handle(s: GameState, p: number, a: Action): void {
       const cards = exactCards(s, d.target, a.cards, d.count);
       takeDecision(s, p, 'tributeTake');
       transfer(s, d.target, p, cards);
+      notify(s, d.target, `${s.players[p].name}'s Tribute took ${describeCards(cards)} from you.`);
       log(s, p, `${s.players[p].name} takes ${describeCards(cards)} from ${s.players[d.target].name}.`);
       return;
     }
@@ -748,6 +772,7 @@ function handle(s: GameState, p: number, a: Action): void {
       takeDecision(s, p, 'informantTake');
       s.players[d.target].progress.splice(idx, 1);
       s.players[p].progress.push(a.card);
+      notify(s, d.target, `${s.players[p].name}'s Informant took your ${PROGRESS[a.card].name} card.`);
       log(s, p, `${s.players[p].name}'s informant takes a progress card from ${s.players[d.target].name}.`);
       log(s, p, `The card was ${PROGRESS[a.card].name}.`, [p, d.target]);
       return;
@@ -1001,7 +1026,7 @@ function displace(s: GameState, knight: Knight, from: number): void {
 function chaseRobber(s: GameState, p: number, vertex: number): void {
   requireTurn(s, p);
   requireRolled(s);
-  if (!s.robberActive) fail('The robber sleeps until the barbarians first land.');
+  if (!s.robberActive) fail('The robber sleeps until the raiders first land.');
   const v = requireVertex(s, vertex);
   const k = ownKnight(s, p, v);
   if (!canKnightAct(k, s.turn)) fail('That knight cannot act this turn.');
@@ -1290,7 +1315,10 @@ function playProgress(s: GameState, p: number, card: ProgressId, params: Progres
       let total = 0;
       for (const o of others) {
         const n = Math.min(2, s.players[o].hand[r]);
-        if (n) transfer(s, o, p, { [r]: n });
+        if (n) {
+          transfer(s, o, p, { [r]: n });
+          notify(s, o, `${player.name}'s Market Corner took ${n} ${CARD_NAMES[r]} from you.`);
+        }
         total += n;
       }
       log(s, p, `${player.name} corners the market and collects ${total} ${CARD_NAMES[r]}.`);
@@ -1303,6 +1331,7 @@ function playProgress(s: GameState, p: number, card: ProgressId, params: Progres
       for (const o of others) {
         if (s.players[o].hand[c] > 0) {
           transfer(s, o, p, { [c]: 1 });
+          notify(s, o, `${player.name}'s Guild Charter took 1 ${CARD_NAMES[c]} from you.`);
           total++;
         }
       }
@@ -1310,7 +1339,7 @@ function playProgress(s: GameState, p: number, card: ProgressId, params: Progres
       return;
     }
     case 'highPriest': {
-      if (!s.robberActive) fail('The robber sleeps until the barbarians first land.');
+      if (!s.robberActive) fail('The robber sleeps until the raiders first land.');
       const h = requireHex(s, params.hex);
       if (h === s.robber) fail('The robber must move to a different tile.');
       s.robber = h;
@@ -1403,6 +1432,7 @@ function harborLevyOffer(s: GameState, p: number, resource: Resource | null): vo
   if (s.players[p].hand[r] < 1) fail('You do not have that resource.');
   takeDecision(s, p, 'harborLevyOffer');
   transfer(s, p, d.target, { [r]: 1 });
+  notify(s, d.target, `${s.players[p].name}'s Harbor Levy gave you 1 ${CARD_NAMES[r]}. You owe a commodity in return.`);
   log(s, p, `${s.players[p].name} gives 1 ${CARD_NAMES[r]} to ${s.players[d.target].name}.`);
   if (COMMODITIES.every((c) => s.players[d.target].hand[c] === 0)) {
     const ret = s.queue.findIndex((q) => q.kind === 'harborLevyReturn' && (q as Decision).player === d.target);

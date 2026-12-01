@@ -29,6 +29,8 @@ export interface Room {
   options: GameOptions;
   /** game player index → seat token (set at start). */
   order: string[];
+  /** One-time "retake seat" keys → the seat token they unlock. */
+  rejoin?: Record<string, { seat: string; expires: number }>;
   createdAt: number;
   updatedAt: number;
 }
@@ -36,6 +38,7 @@ export interface Room {
 export class LobbyError extends Error {}
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const REJOIN_TTL_MS = 30 * 60 * 1000;
 const MAX_NAME = 20;
 
 export class RoomStore {
@@ -181,6 +184,43 @@ export class RoomStore {
     room.game = applyAction(room.game, player, action);
     this.save(room);
     return room;
+  }
+
+  /**
+   * Makes a one-time link key that moves a seat to another device. Anyone seated may make one for
+   * their own seat or for a seat with no device connected; the host may make one for any seat.
+   */
+  createRejoinKey(code: string, requester: string, seatIndex: number, isConnected: (token: string) => boolean): string {
+    const room = this.require(code);
+    this.seat(room, requester);
+    const target = room.seats[seatIndex];
+    if (!target) throw new LobbyError('No such seat.');
+    if (requester !== room.host && target.token !== requester && isConnected(target.token)) {
+      throw new LobbyError(`${target.name} is still connected. Only the host can make a rejoin link for a connected seat.`);
+    }
+    const now = Date.now();
+    room.rejoin = Object.fromEntries(Object.entries(room.rejoin ?? {}).filter(([, r]) => r.expires > now));
+    const key = randomBytes(12).toString('base64url');
+    room.rejoin[key] = { seat: target.token, expires: now + REJOIN_TTL_MS };
+    this.save(room);
+    return key;
+  }
+
+  /** Redeems a rejoin key: the seat gets a fresh token, and the old one stops working. */
+  claimSeat(code: string, key: string): { room: Room; token: string; oldToken: string; name: string } {
+    const room = this.require(code);
+    const entry = room.rejoin?.[String(key ?? '')];
+    if (!entry || entry.expires < Date.now()) throw new LobbyError('That rejoin link has expired or was already used. Ask someone at the table for a new one.');
+    const seat = room.seats.find((s) => s.token === entry.seat);
+    if (!seat) throw new LobbyError('That seat is no longer at the table.');
+    const oldToken = seat.token;
+    const token = randomBytes(16).toString('hex');
+    seat.token = token;
+    room.order = room.order.map((t) => (t === oldToken ? token : t));
+    if (room.host === oldToken) room.host = token;
+    room.rejoin = Object.fromEntries(Object.entries(room.rejoin ?? {}).filter(([, r]) => r.seat !== oldToken));
+    this.save(room);
+    return { room, token, oldToken, name: seat.name };
   }
 
   playerIndex(room: Room, token: string): number {

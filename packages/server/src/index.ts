@@ -72,14 +72,19 @@ function roomPayload(room: Room, token: string) {
     isHost: room.host === token,
     options: room.options,
     seats: room.seats.map((s) => ({
+      player: room.game ? room.order.indexOf(s.token) : null,
       name: s.name,
       civ: s.civ,
       isHost: s.token === room.host,
       isYou: s.token === token,
-      connected: [...sessions.values()].some((x) => x.code === room.code && x.token === s.token),
+      connected: isConnected(room.code, s.token),
     })),
     view: room.game && me >= 0 ? viewFor(room.game, me) : null,
   };
+}
+
+function isConnected(code: string, token: string): boolean {
+  return [...sessions.values()].some((x) => x.code === code && x.token === token);
 }
 
 function broadcast(room: Room): void {
@@ -126,6 +131,38 @@ io.on('connection', (socket) => {
     }
     reply({ ok: true, code: room.code });
     attach(socket, room, msg.token);
+  });
+
+  // Rejoin from another device: make a one-time link, or redeem one.
+  socket.on('rejoinLink', (msg: { seat?: number }, ack) => {
+    const reply = safeAck(ack);
+    const session = sessions.get(socket.id);
+    if (!session) {
+      reply({ ok: false, error: 'Join a game first.' });
+      return;
+    }
+    try {
+      const key = store.createRejoinKey(session.code, session.token, Number(msg?.seat), (t) => isConnected(session.code, t));
+      reply({ ok: true, code: session.code, key });
+    } catch (err) {
+      reply({ ok: false, error: errorMessage(err) });
+    }
+  });
+
+  socket.on('claim', (msg: { code?: string; key?: string }, ack) => {
+    const reply = safeAck(ack);
+    try {
+      const { room, token, oldToken, name } = store.claimSeat(String(msg?.code ?? ''), String(msg?.key ?? ''));
+      for (const [id, s] of sessions) {
+        if (s.code !== room.code || s.token !== oldToken) continue;
+        io.to(id).emit('kicked', { message: `${name}'s seat was opened on another device.` });
+        sessions.delete(id);
+      }
+      reply({ ok: true, code: room.code, token });
+      attach(socket, room, token);
+    } catch (err) {
+      reply({ ok: false, error: errorMessage(err) });
+    }
   });
 
   const withSession = (fn: (s: Session) => Room) => (msg: unknown, ack: unknown) => {

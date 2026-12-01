@@ -207,6 +207,50 @@ type Scenario = { name: string; run: (t: Table) => Promise<void>; civs?: CivId[]
 
 const scenarios: Scenario[] = [
   {
+    name: 'rejoin: a lost device gets its seat back by link; switching device signs out the old one',
+    run: async (t) => {
+      // Cy's laptop dies.
+      const lost = t.name(2);
+      await t.P[2].context().close();
+      const row = t.P[0].locator(`.player-row:has-text("${lost}")`);
+      await row.locator('.away-tag').waitFor({ timeout: 5000 });
+      await row.locator('.rejoin-btn').click();
+      const link = await t.P[0].inputValue('.rejoin-link');
+      assert(link.includes('?rejoin='), `link looks right (${link})`);
+      await t.P[0].click('.modal button:has-text("Close")');
+      // Cy opens it on a new laptop.
+      const ctx = await t.P[0].context().browser().newContext({ viewport: { width: 1440, height: 900 } });
+      const fresh = await ctx.newPage();
+      await fresh.goto(link);
+      await fresh.waitForSelector('.board');
+      const me = await fresh.locator('.player-row:has(.tag:text-is("you")) .player-name').textContent();
+      assert(me.includes(lost), `new device sits in ${lost}'s seat (${me})`);
+      assert(!(await fresh.url()).includes('rejoin='), 'link removed from the address bar');
+      await row.locator('.away-tag').waitFor({ state: 'detached', timeout: 5000 });
+      // The link only works once.
+      const ctx2 = await t.P[0].context().browser().newContext();
+      const again = await ctx2.newPage();
+      await again.goto(link);
+      await again.waitForSelector('.notice-text:has-text("expired or was already used")');
+      await ctx2.close();
+      // Ben moves his own seat while still connected: the old tab is signed out.
+      const benRow = t.P[1].locator('.player-row:has(.tag:text-is("you"))');
+      await benRow.locator('.rejoin-btn:has-text("Switch device")').click();
+      const benLink = await t.P[1].inputValue('.rejoin-link');
+      const ctx3 = await t.P[0].context().browser().newContext({ viewport: { width: 1440, height: 900 } });
+      const benNew = await ctx3.newPage();
+      await benNew.goto(benLink);
+      await benNew.waitForSelector('.board');
+      await t.P[1].waitForSelector('.notice-text:has-text("opened on another device")', { timeout: 5000 });
+      t.P[2] = fresh;
+      t.P[1] = benNew;
+      // The moved seats can still play: the current player rolls, Ben's new tab sees it.
+      await t.P[0].click('text=Roll dice');
+      await waitFor(t.code, 'rolled', (g) => g.rolled);
+      await benNew.waitForSelector('.dice .dice-sum');
+    },
+  },
+  {
     name: 'lobby options: host sets the victory target and number layout',
     lobby: async (pages) => {
       await pages[0].selectOption('.options select >> nth=0', '10');
@@ -367,6 +411,11 @@ const scenarios: Scenario[] = [
       await patch(t.code, { rng: await shipSeed() });
       await t.P[0].click('text=Roll dice');
       s = await waitFor(t.code, 'loseCity decision', (g) => g.queue.some((q) => q.kind === 'loseCity'));
+      await t.P[2].waitForSelector('.raid-banner.sacked', { timeout: 4000 });
+      if (process.env.PANGEA_SHOTS) {
+        await sleep(700);
+        await t.P[2].screenshot({ path: join(process.env.PANGEA_SHOTS, 'raid-banner.png') });
+      }
       assert(s.barbarian.attacks === 1 && s.robberActive, 'raid happened and robber woke');
       const panel = await t.P[1].textContent('.decision');
       assert(panel.includes('choose a city to lose'), 'decision panel explains the choice');
@@ -391,6 +440,8 @@ const scenarios: Scenario[] = [
       });
       await t.P[0].click('text=Roll dice');
       s = await waitFor(t.code, 'pickTrack decisions', (g) => g.queue.filter((q) => q.kind === 'pickTrack').length === 2);
+      const banner = await t.P[2].locator('.raid-banner.defended').textContent({ timeout: 4000 });
+      assert(banner.includes('tie as top defenders'), `banner explains the tie (${banner})`);
       await t.P[0].click('.decision button:has-text("Science")');
       await t.P[1].click('.decision button:has-text("Politics")');
       s = await waitFor(t.code, 'cards drawn', (g) => g.queue.length === 0);
@@ -556,6 +607,12 @@ const scenarios: Scenario[] = [
       await t.P[0].click('text=Choose on the board');
       await clickHex(t.P[0], hex);
       s = await waitFor(t.code, 'robber moved', (g) => g.robber === hex);
+      await t.P[1].waitForSelector('.notice-toast:has-text("stole 1 Grain from you")', { timeout: 4000 });
+      await t.P[2].waitForSelector('.robber-ring', { state: 'attached', timeout: 4000 });
+      if (process.env.PANGEA_SHOTS) {
+        await sleep(700);
+        await t.P[1].screenshot({ path: join(process.env.PANGEA_SHOTS, 'notice.png') });
+      }
       // Surveyor
       const a = s.board.hexes.find((h) => h.token === 3)!.id;
       const b = s.board.hexes.find((h) => h.token === 10)!.id;

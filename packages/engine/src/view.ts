@@ -50,6 +50,7 @@ export function viewFor(s: GameState, me: number): PlayerView {
     decks: deckCounts,
     canUndo: undo.length > 0 && s.current === me,
     log: log.filter((e) => !e.only || e.only.includes(me)),
+    notices: (s.notices ?? []).filter((n) => n.to === me),
     waitingOn,
     reveal,
   });

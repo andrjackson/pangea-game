@@ -32,6 +32,28 @@ export interface ProductionRecord {
   items: { hex: number; player: number; cards: Partial<Hand> }[];
 }
 
+/** The most recent barbarian raid, for the announcement banner. */
+export interface RaidRecord {
+  seq: number;
+  strength: number;
+  defense: number;
+  /** defended: knights held; sacked: cities fell; empty: nobody defended and nothing to take. */
+  outcome: 'defended' | 'sacked' | 'empty';
+  /** Player who earned the Shield, if one did. */
+  shield: number | null;
+  /** Tied top defenders who each draw a progress card. */
+  tied: number[];
+  /** Players who lose a city. */
+  losers: number[];
+}
+
+/** A private message for one player, e.g. "Ana stole 1 Wool from you." */
+export interface Notice {
+  seq: number;
+  to: number;
+  text: string;
+}
+
 export type CivId = 'rome' | 'egypt' | 'han' | 'maya' | 'mali' | 'norse' | 'japan' | 'persia';
 
 export type ProgressId =
@@ -181,6 +203,8 @@ export interface GameState {
   stats: Stats;
   raiders: RaiderTheme;
   production: ProductionRecord | null;
+  lastRaid: RaidRecord | null;
+  notices: Notice[];
   rng: number;
   board: Board;
   players: Player[];

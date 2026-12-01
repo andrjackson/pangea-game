@@ -4,6 +4,7 @@ import { RAIDERS, TOKEN_SEQUENCE } from '../src/data';
 import { createGame, upgradeState } from '../src/engine';
 import { handSize, victoryPoints, vpBreakdown } from '../src/helpers';
 import type { GameState } from '../src/types';
+import { viewFor } from '../src/view';
 import { act, rollWith, setHand, setupGame } from './util';
 
 describe('game options', () => {
@@ -119,5 +120,32 @@ describe('VP breakdown', () => {
     const b = vpBreakdown(s, 1);
     expect(b).toMatchObject({ settlements: 1, cities: 2, shields: 2, progress: 1, caravan: 1 });
     expect(b.total).toBe(victoryPoints(s, 1));
+  });
+});
+
+describe('raid record and notices', () => {
+  it('records who held the line or lost a city', () => {
+    const s = setupGame(42);
+    s.barbarian.position = 6;
+    const after = rollWith(s, 2, 3, 'ship');
+    expect(after.lastRaid).toMatchObject({ outcome: 'sacked', defense: 0 });
+    expect(after.lastRaid!.strength).toBe(3);
+    expect([...after.lastRaid!.losers].sort()).toEqual([0, 1, 2]);
+    // single-city players lose it automatically and are told privately
+    for (const p of [0, 1, 2]) expect(after.notices.some((n) => n.to === p && n.text.includes('sacked your city'))).toBe(true);
+  });
+
+  it('tells a robbed player what they lost, and only them', () => {
+    let s = setupGame(42);
+    s.rolled = true;
+    s.robberActive = true;
+    s.players[0].progress = ['highPriest'];
+    setHand(s, 2, { wool: 1 });
+    const v = Number(Object.entries(s.buildings).find(([, b]) => b.owner === 2)![0]);
+    const hex = s.board.vertices[v].hexes.find((h) => h !== s.robber && !s.board.vertices.some((x) => x.hexes.includes(h) && s.buildings[x.id]?.owner === 1))!;
+    s = act(s, 0, { type: 'playProgress', card: 'highPriest', params: { hex } });
+    expect(viewFor(s, 2).notices.map((n) => n.text)).toContain(`${s.players[0].name} stole 1 Wool from you.`);
+    expect(viewFor(s, 1).notices).toEqual([]);
+    expect(viewFor(s, 0).notices.map((n) => n.text)).toContain(`You stole 1 Wool from ${s.players[2].name}.`);
   });
 });

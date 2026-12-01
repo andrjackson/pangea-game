@@ -3,6 +3,8 @@ import { io } from 'socket.io-client';
 import type { Action, CivId, GameOptions, PlayerView } from '@pangea/engine';
 
 export interface SeatInfo {
+  /** Game player index once the game has started. */
+  player: number | null;
   name: string;
   civ: CivId | null;
   isHost: boolean;
@@ -46,7 +48,7 @@ function saveSession(s: Saved | null): void {
   }
 }
 
-type Reply = { ok: true; code?: string; token?: string } | { ok: false; error: string };
+type Reply = { ok: true; code?: string; token?: string; key?: string } | { ok: false; error: string };
 
 function emit(event: string, payload: unknown): Promise<Reply> {
   return new Promise((resolve) => {
@@ -78,6 +80,11 @@ export const api = {
   report: (note: string) => must('report', { note }),
   rematch: () => must('rematch', {}),
   setOptions: (opts: Partial<GameOptions>) => must('setOptions', opts),
+  /** A one-time link that moves a seat to another device. */
+  async rejoinLink(seat: number): Promise<string> {
+    const res = await must('rejoinLink', { seat });
+    return `${window.location.origin}/?rejoin=${res.code}.${res.key}`;
+  },
   async leave() {
     await emit('leave', {});
     saveSession(null);
@@ -89,15 +96,36 @@ export const api = {
   },
 };
 
-export function useConnection(): { room: RoomState | null; connected: boolean; resuming: boolean } {
+/** A rejoin link in the address bar (?rejoin=CODE.KEY), used once on first connect. */
+let pendingRejoin: { code: string; key: string } | null = (() => {
+  const raw = new URLSearchParams(window.location.search).get('rejoin');
+  if (!raw || !raw.includes('.')) return null;
+  const [code, key] = raw.split('.');
+  return { code, key };
+})();
+
+export function useConnection(): { room: RoomState | null; connected: boolean; resuming: boolean; notice: string | null } {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [connected, setConnected] = useState(socket.connected);
-  const [resuming, setResuming] = useState(() => loadSession() !== null);
+  const [resuming, setResuming] = useState(() => loadSession() !== null || pendingRejoin !== null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const onRoom = (r: RoomState) => setRoom(r);
     const onConnect = async () => {
       setConnected(true);
+      if (pendingRejoin) {
+        const claim = pendingRejoin;
+        pendingRejoin = null;
+        window.history.replaceState(null, '', window.location.pathname);
+        const res = await emit('claim', claim);
+        if (res.ok) {
+          saveSession({ code: res.code!, token: res.token! });
+          setResuming(false);
+          return;
+        }
+        setNotice(res.error);
+      }
       const saved = loadSession();
       if (!saved) {
         setResuming(false);
@@ -111,16 +139,23 @@ export function useConnection(): { room: RoomState | null; connected: boolean; r
       setResuming(false);
     };
     const onDisconnect = () => setConnected(false);
+    const onKicked = (msg: { message: string }) => {
+      saveSession(null);
+      setRoom(null);
+      setNotice(`${msg.message} This browser has left the game.`);
+    };
     socket.on('room', onRoom);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
+    socket.on('kicked', onKicked);
     if (socket.connected) void onConnect();
     return () => {
       socket.off('room', onRoom);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.off('kicked', onKicked);
     };
   }, []);
 
-  return { room, connected, resuming };
+  return { room, connected, resuming, notice };
 }

@@ -1145,3 +1145,111 @@ select {
 .options p {
   margin: 0;
 }
+
+/* rejoin */
+.rejoin-btn {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+}
+.away-tag {
+  background: #f3d8d4;
+  color: #7a231b;
+}
+.rejoin-link {
+  width: 100%;
+  font-size: 13px;
+}
+.notice-text {
+  background: #fff1c9;
+  border: 1px solid var(--bronze);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+/* raid banner and notices */
+.raid-banner {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  max-width: min(560px, 90%);
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #241812;
+  color: var(--parchment);
+  border: 2px solid #8a6224;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  z-index: 12;
+  cursor: pointer;
+  animation: banner-in 0.35s ease-out;
+}
+.raid-banner.defended {
+  border-color: var(--good);
+}
+.raid-banner.sacked {
+  border-color: var(--bad);
+}
+.raid-banner-title {
+  font-family: Cinzel, serif;
+  font-size: 20px;
+  color: #f0d9a2;
+}
+.raid-banner-score {
+  margin: 2px 0;
+}
+.raid-banner .muted {
+  color: #b5a684;
+}
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+.notice-toasts {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  gap: 6px;
+  z-index: 11;
+  max-width: 320px;
+}
+.notice-toast {
+  background: var(--parchment);
+  border: 1px solid var(--bronze);
+  border-left: 5px solid var(--bronze);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  animation: banner-in-right 0.3s ease-out;
+}
+@keyframes banner-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.robber-ring {
+  fill: rgba(40, 20, 15, 0.25);
+  stroke: #ff9b8c;
+  stroke-width: 0.07;
+  animation: recent-pulse 0.9s ease-in-out infinite;
+  pointer-events: none;
+}
+.player-row .rejoin-btn.host-only {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.player-row:hover .rejoin-btn.host-only,
+.player-row .rejoin-btn.host-only:focus-visible {
+  opacity: 1;
+}

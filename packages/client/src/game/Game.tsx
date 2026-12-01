@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Action } from '@pangea/engine';
 import { api, type RoomState } from '../net';
+import { NoticeToasts, RaidBanner } from './Announcements';
 import { Board } from './Board';
 import { EndScreen } from './EndScreen';
 import { useAttention, useMuted } from './attention';
@@ -110,6 +111,8 @@ export function Game({ room }: { room: RoomState }) {
             onEdge={(id) => pick('edge', id)}
             onHex={(id) => pick('hex', id)}
           />
+          <RaidBanner view={view} />
+          <NoticeToasts notices={view.notices} />
           {notice && <div className="toast ok">{notice}</div>}
           {toast && (
             <div className="toast" role="alert" onClick={() => setToast(null)}>
@@ -121,7 +124,7 @@ export function Game({ room }: { room: RoomState }) {
           <TurnBanner view={view} hint={interaction.hint} onShowResults={() => setResultsClosed(false)} />
           <WaitingOn view={view} />
           {decision && <DecisionPanel view={view} decision={decision} send={send} />}
-          <PlayerList view={view} />
+          <PlayerList view={view} room={room} />
           <TradePanel view={view} send={send} />
           <LogPanel view={view} />
         </aside>

@@ -59,6 +59,12 @@ npm install
    results screen shows everyone's points and stats, and **Play again with the same
    table** starts a fresh game with the same people and civs.
 
+**Someone's laptop died, or they want to switch devices?** Players who are disconnected
+show as *away* in the player list with a **Rejoin link** button; anyone at the table
+can make the link and send it to them. You can also use **Switch device** next to your
+own name. The link works once, within 30 minutes, and signs out the old browser. (The
+host can make a link for any seat by hovering over that player.)
+
 **Found a bug or something confusing?** Click **Report a problem** in the top bar
 during the game. It saves the exact moment of the game plus your note in
 `data/reports/` on the host PC. Open an issue on the GitHub repo and attach (or paste)

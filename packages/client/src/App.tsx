@@ -3,13 +3,14 @@ import { CIVS, CIV_IDS, type CivId, type GameOptions } from '@pangea/engine';
 import { CivEmblem, PieceSwatch } from './art/civ';
 import { Longship } from './art/tiles';
 import { Game } from './game/Game';
+import { RejoinButton } from './game/Rejoin';
 import { api, useConnection, type RoomState } from './net';
 
 export function App() {
-  const { room, connected, resuming } = useConnection();
+  const { room, connected, resuming, notice } = useConnection();
   let body;
   if (resuming && !room) body = <div className="center-card">Reconnecting…</div>;
-  else if (!room) body = <Home />;
+  else if (!room) body = <Home notice={notice} />;
   else if (!room.started || !room.view) body = <Lobby room={room} />;
   else body = <Game room={room} />;
   return (
@@ -20,7 +21,7 @@ export function App() {
   );
 }
 
-function Home() {
+function Home({ notice }: { notice: string | null }) {
   const params = new URLSearchParams(window.location.search);
   const [name, setName] = useState('');
   const [code, setCode] = useState(params.get('join') ?? '');
@@ -49,6 +50,7 @@ function Home() {
         </div>
       </div>
       <div className="panel home-card">
+        {notice && <div className="notice-text">{notice}</div>}
         <label className="field">
           <span>Your name</span>
           <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="e.g. Andrew" autoFocus />
@@ -110,7 +112,7 @@ function Lobby({ room }: { room: RoomState }) {
       <section className="panel">
         <h2>At the table ({room.seats.length}/4)</h2>
         <ul className="seat-list">
-          {room.seats.map((s) => (
+          {room.seats.map((s, i) => (
             <li key={s.name} className={s.connected ? '' : 'away'}>
               {s.civ ? <CivEmblem civ={s.civ} size={40} /> : <div className="emblem-empty" />}
               <div>
@@ -118,6 +120,7 @@ function Lobby({ room }: { room: RoomState }) {
                 {s.isYou && <span className="tag">you</span>}
                 {s.isHost && <span className="tag">host</span>}
                 <div className="muted">{s.civ ? CIVS[s.civ].name : 'choosing…'}</div>
+                <RejoinButton room={room} seatIndex={i} />
               </div>
             </li>
           ))}

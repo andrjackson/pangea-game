@@ -54,6 +54,20 @@ function useRecentChanges(view: PlayerView): { vertices: Set<number>; edges: Set
   return recent;
 }
 
+/** True for a few seconds after the robber lands on a new tile. */
+function useRobberMoved(robber: number): boolean {
+  const prev = useRef(robber);
+  const [moved, setMoved] = useState(false);
+  useEffect(() => {
+    if (prev.current === robber) return;
+    prev.current = robber;
+    setMoved(true);
+    const t = setTimeout(() => setMoved(false), 3500);
+    return () => clearTimeout(t);
+  }, [robber]);
+  return moved;
+}
+
 /** The latest production, shown only when it changes (not on page load). */
 function useFreshProduction(record: ProductionRecord | null): ProductionRecord | null {
   const seen = useRef<number | null>(record?.seq ?? null);
@@ -96,6 +110,7 @@ export function Board({ view, targets, selected, onVertex, onEdge, onHex }: Prop
   const civOf = (p: number) => view.players[p].civ;
   const nameOf = (p: number) => view.players[p].name;
   const recent = useRecentChanges(view);
+  const robberMoved = useRobberMoved(view.robber);
   const production = useFreshProduction(view.production);
 
   const tileTitle = (hid: number) => {
@@ -171,6 +186,10 @@ export function Board({ view, targets, selected, onVertex, onEdge, onHex }: Prop
       })}
 
       {/* robber and caravan */}
+      {robberMoved && (() => {
+        const h = board.hexes[view.robber];
+        return <polygon className="robber-ring" points={poly(hexCorners(h.x, h.y, 0.94))} />;
+      })()}
       {(() => {
         const h = board.hexes[view.robber];
         return <Robber x={h.x - 0.5} y={h.y + 0.05} asleep={!view.robberActive} />;

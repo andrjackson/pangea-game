@@ -26,7 +26,9 @@ import {
 import { CivEmblem } from '../art/civ';
 import { RaiderArt } from '../art/raiders';
 import { CARD_COLOR, CardIcon } from '../art/tiles';
+import type { RoomState } from '../net';
 import { BOARD_CARDS, type Mode } from './interaction';
+import { RejoinButton } from './Rejoin';
 
 type Send = (a: Action) => Promise<boolean>;
 
@@ -355,7 +357,7 @@ export function DecisionPanel({ view, decision, send }: { view: PlayerView; deci
   );
 }
 
-export function PlayerList({ view }: { view: PlayerView }) {
+export function PlayerList({ view, room }: { view: PlayerView; room?: RoomState }) {
   return (
     <section className="panel players">
       {view.players.map((p) => {
@@ -369,6 +371,17 @@ export function PlayerList({ view }: { view: PlayerView }) {
               <div className="player-name">
                 {p.name}
                 {p.id === view.me && <span className="tag">you</span>}
+                {room && (() => {
+                  const seatIndex = room.seats.findIndex((s) => s.player === p.id);
+                  const seat = room.seats[seatIndex];
+                  if (!seat) return null;
+                  return (
+                    <>
+                      {!seat.connected && <span className="tag away-tag">away</span>}
+                      <RejoinButton room={room} seatIndex={seatIndex} />
+                    </>
+                  );
+                })()}
               </div>
               <div className="player-stats">
                 <span title="Resource and commodity cards">Cards {p.handCount}</span>
