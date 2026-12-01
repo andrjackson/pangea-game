@@ -146,7 +146,19 @@ function Stepper({ types, value, onChange, max }: { types: CardType[]; value: Pa
 // top bar
 // ---------------------------------------------------------------------------
 
-export function TopBar({ view, muted, onToggleMute, onReport }: { view: PlayerView; muted: boolean; onToggleMute: () => void; onReport: () => void }) {
+export function TopBar({
+  view,
+  muted,
+  onToggleMute,
+  onReport,
+  onRules,
+}: {
+  view: PlayerView;
+  muted: boolean;
+  onToggleMute: () => void;
+  onReport: () => void;
+  onRules: () => void;
+}) {
   const strength = Object.values(view.buildings).filter((b) => b.kind === 'city').length;
   const defense = Object.values(view.knights).reduce((n, k) => n + (k.active ? k.level : 0), 0);
   const steps = Array.from({ length: BARBARIAN_STEPS + 1 }, (_, i) => i);
@@ -173,6 +185,9 @@ export function TopBar({ view, muted, onToggleMute, onReport }: { view: PlayerVi
         </div>
       </div>
       <Dice view={view} />
+      <button className="btn tiny ghost sound" onClick={onRules} title="Costs, turn steps, improvements, raiders and every progress card">
+        Rules
+      </button>
       <button className="btn tiny ghost sound" onClick={onReport} title="Save this exact moment of the game with a note, so the problem can be replayed and fixed">
         Report a problem
       </button>

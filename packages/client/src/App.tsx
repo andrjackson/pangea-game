@@ -4,6 +4,7 @@ import { CivEmblem, PieceSwatch } from './art/civ';
 import { Longship } from './art/tiles';
 import { Game } from './game/Game';
 import { RejoinButton } from './game/Rejoin';
+import { RulesReference } from './game/RulesReference';
 import { api, useConnection, type RoomState } from './net';
 
 export function App() {
@@ -82,6 +83,7 @@ function Home({ notice }: { notice: string | null }) {
 
 function Lobby({ room }: { room: RoomState }) {
   const [error, setError] = useState('');
+  const [rulesOpen, setRulesOpen] = useState(false);
   const me = room.seats.find((s) => s.isYou);
   const taken = new Map(room.seats.filter((s) => s.civ).map((s) => [s.civ!, s.name]));
   const link = `${window.location.origin}/?join=${room.code}`;
@@ -106,8 +108,12 @@ function Lobby({ room }: { room: RoomState }) {
           <button className="btn tiny" onClick={() => navigator.clipboard?.writeText(link)}>
             Copy invite link
           </button>
+          <button className="btn tiny" onClick={() => setRulesOpen(true)}>
+            How to play
+          </button>
         </div>
       </header>
+      {rulesOpen && <RulesReference winVp={room.options.winVp} onClose={() => setRulesOpen(false)} />}
 
       <section className="panel">
         <h2>At the table ({room.seats.length}/4)</h2>

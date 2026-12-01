@@ -207,6 +207,91 @@ type Scenario = { name: string; run: (t: Table) => Promise<void>; civs?: CivId[]
 
 const scenarios: Scenario[] = [
   {
+    name: 'rules reference: sections, card search, also from the lobby',
+    lobby: async (pages) => {
+      await pages[1].click('button:has-text("How to play")');
+      await pages[1].waitForSelector('.modal.rules');
+      await pages[1].keyboard.press('Escape');
+      await pages[1].waitForSelector('.modal.rules', { state: 'detached' });
+    },
+    run: async (t) => {
+      const p = t.P[1];
+      await p.click('.topbar button:has-text("Rules")');
+      await p.waitForSelector('.modal.rules');
+      const tabs = await p.locator('.rules-tab').count();
+      assert(tabs === 10, `ten sections (${tabs})`);
+      assert((await p.textContent('.rules-body'))!.includes('13 victory points'), 'turn section names the target');
+      await p.click('.rules-tab:has-text("Building")');
+      assert((await p.textContent('.rules-body'))!.includes('City wall'), 'costs listed');
+      if (process.env.PANGEA_SHOTS) {
+        await p.click('.rules-tab:has-text("City improvements")');
+        await p.screenshot({ path: join(process.env.PANGEA_SHOTS, 'rules.png') });
+      }
+      await p.click('.rules-tab:has-text("Progress cards")');
+      assert((await p.locator('.rule-card').count()) === 25, 'all 25 progress cards listed');
+      await p.fill('.rule-search', 'knight');
+      const hits = await p.locator('.rule-card b').allTextContents();
+      assert(hits.includes('Turncoat') && hits.includes('War Horn') && !hits.includes('Canals'), `search filters cards (${hits.join(', ')})`);
+      await p.click('button[aria-label="Close rules"]');
+      await p.waitForSelector('.modal.rules', { state: 'detached' });
+    },
+  },
+  {
+    name: 'board zoom: buttons, drag to pan without clicking, clicks still work, remembered',
+    run: async (t) => {
+      const p = t.P[0];
+      const svg = p.locator('svg.board');
+      const viewBox = () => svg.getAttribute('viewBox');
+      const before = await viewBox();
+      await p.click('button[aria-label="Zoom in"]');
+      assert((await svg.getAttribute('data-zoom')) === '1.40', 'zoomed to 1.4x');
+      const zoomed = await viewBox();
+      assert(zoomed !== before, 'viewBox changed');
+      await p.click('button:has-text("Fit")');
+      // wheel-zoom over a legal road spot keeps it under the cursor; a plain click there still builds
+      await patch(t.code, { rolled: true, 'players.0.hand': hand({ brick: 2, lumber: 2 }) });
+      await p.click('.btn.build:has-text("Road")');
+      const spot = (await p.locator('[data-edge]').first().boundingBox())!;
+      const cx = spot.x + spot.width / 2;
+      const cy = spot.y + spot.height / 2;
+      await p.mouse.move(cx, cy);
+      for (let i = 0; i < 3; i++) {
+        await p.mouse.wheel(0, -200);
+        await sleep(80);
+      }
+      const z = Number(await svg.getAttribute('data-zoom'));
+      assert(z > 1.4, `wheel zoomed in (${z})`);
+      await p.mouse.click(cx, cy);
+      let s = await waitFor(t.code, 'road built while zoomed', (g) => Object.values(g.roads).filter((o) => o === 0).length === 3);
+      // drag pans and must not count as a click
+      await p.click('.btn.build:has-text("Road")');
+      const box = (await svg.boundingBox())!;
+      const panned = await viewBox();
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 60, { steps: 6 });
+      await p.mouse.up();
+      await sleep(300);
+      assert((await viewBox()) !== panned, 'drag panned the board');
+      s = await getState(t.code);
+      assert(Object.values(s.roads).filter((o) => o === 0).length === 3, 'drag did not build anything');
+      // and the very next click still works (the drag must not swallow it)
+      const next = (await p.locator('[data-edge]').first().boundingBox())!;
+      if (next.x > box.x && next.y > box.y && next.x < box.x + box.width && next.y < box.y + box.height - 60) {
+        await p.locator('[data-edge]').first().click({ force: true });
+        await waitFor(t.code, 'next click after drag builds', (g) => Object.values(g.roads).filter((o) => o === 0).length === 4);
+      }
+      await p.click('button[aria-label="Zoom in"]');
+      // remembered after reload
+      await p.reload();
+      await p.waitForSelector('svg.board');
+      const remembered = await p.locator('svg.board').getAttribute('data-zoom');
+      assert(Number(remembered) > 1.4, `zoom remembered (${remembered})`);
+      await p.click('button:has-text("Fit")');
+      assert((await p.locator('svg.board').getAttribute('data-zoom')) === '1.00', 'fit resets');
+    },
+  },
+  {
     name: 'sounds: other players hear the dice and building; muting silences them',
     run: async (t) => {
       const heard = (p: Page) => p.evaluate(() => (window as unknown as { __pangeaSounds: string[] }).__pangeaSounds);

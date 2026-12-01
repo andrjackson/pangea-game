@@ -4,6 +4,7 @@ import { api, type RoomState } from '../net';
 import { NoticeToasts, RaidBanner } from './Announcements';
 import { Board } from './Board';
 import { EndScreen } from './EndScreen';
+import { RulesReference } from './RulesReference';
 import { useAttention, useMuted } from './attention';
 import { useSoundEffects } from './sound';
 import { computeInteraction, myDecision, type Mode } from './interaction';
@@ -28,6 +29,7 @@ export function Game({ room }: { room: RoomState }) {
   const [toast, setToast] = useState<string | null>(null);
   const [muted, toggleMute] = useMuted();
   const [reporting, setReporting] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [resultsClosed, setResultsClosed] = useState(false);
   useEffect(() => {
     if (view.phase !== 'ended') setResultsClosed(false);
@@ -86,7 +88,8 @@ export function Game({ room }: { room: RoomState }) {
 
   return (
     <div className="game">
-      <TopBar view={view} muted={muted} onToggleMute={toggleMute} onReport={() => setReporting(true)} />
+      <TopBar view={view} muted={muted} onToggleMute={toggleMute} onReport={() => setReporting(true)} onRules={() => setRulesOpen(true)} />
+      {rulesOpen && <RulesReference winVp={view.options.winVp} onClose={() => setRulesOpen(false)} />}
       {view.phase === 'ended' && !resultsClosed && <EndScreen view={view} onClose={() => setResultsClosed(true)} />}
       {reporting && (
         <ReportDialog

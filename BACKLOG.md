@@ -28,12 +28,15 @@ Status tags:
 ## Up next
 
 1. `[ready]` **Keyboard shortcuts.** R rolls, E ends the turn, 1–7 pick the build buttons
-   (road, settlement, city, wall, knight, activate, promote), M moves a knight, Esc
-   cancels, and ? opens a small help panel listing them. Ignore keys while typing in an
-   input. Add an `e2e/run.ts` scenario.
-2. `[ready]` **Board zoom for small laptop screens.** Zoom in/out buttons on the board
-   plus drag-to-pan when zoomed, and a "fit" button. Remember the zoom level per browser
-   (localStorage, wrapped in try/catch). Clicks on targets must still work when zoomed.
+   (road, settlement, city, wall, knight, activate, promote), M moves a knight, + / −
+   zoom the board, Esc cancels, and ? opens the rules reference. Ignore keys while
+   typing in an input. List the shortcuts in the rules reference. Add an `e2e/run.ts`
+   scenario.
+2. `[ready]` **Compact layout for short screens.** On a 1366×768 laptop the bottom panel
+   (hand, improvements, actions) takes about a quarter of the height. Below ~820px tall,
+   make it more compact (smaller card chips, improvements as one row per track with no
+   ability text, build buttons without cost rows) so the board gets the space. Check it
+   with `PREVIEW_PAGE=1 PREVIEW_W=1366 PREVIEW_H=768 npx tsx e2e/preview.ts out.png`.
 3. `[ready]` **"While you were away" summary.** When a player reconnects or comes back
    to the tab after other players have taken turns, show a short dismissible summary of
    what happened since their last action (built, stole, raids, who's ahead), taken from
@@ -53,6 +56,11 @@ Status tags:
 
 ## Done
 
+- `[done]` Rules reference ("Rules" in the top bar, "How to play" in the lobby): turn steps,
+  costs, production, improvements, knights, raiders, sevens, trading, all 25 progress
+  cards with search, and scoring.
+- `[done]` Board zoom: + / − / Fit, mouse-wheel zoom toward the cursor, drag to pan,
+  remembered per browser.
 - `[done]` Sound effects (dice, building, upgrades, knights, raids, gains, losses) behind
   the Sound on/off toggle.
 - `[done]` Discard helper: Suggest and Reset buttons on the discard and give-cards pickers.

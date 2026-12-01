@@ -101,6 +101,10 @@ Then `npm run host` as usual.
 - The **robber** sleeps until the first barbarian raid.
 - **Undo** takes back your last build, knight action, improvement or bank trade. It
   can't undo dice, cards, steals or trades with players.
+- **Rules** in the top bar (or **How to play** in the lobby) has every cost, step and
+  progress card, with a search box for cards.
+- **Zoom** with the + / − buttons or the mouse wheel; drag to move around; **Fit** shows
+  the whole island again.
 - **Hover** over any tile, piece or harbor for details.
 - **Sound**: small sound effects and a chime when the game needs you. Use the
   Sound on/off button in the top bar.

@@ -54,6 +54,131 @@ function useRecentChanges(view: PlayerView): { vertices: Set<number>; edges: Set
   return recent;
 }
 
+const ZOOM_KEY = 'pangea:zoom';
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3;
+
+interface Box {
+  minX: number;
+  minY: number;
+  w: number;
+  h: number;
+}
+
+/** Zoom (buttons, wheel at cursor) and drag-to-pan for the board; a drag never counts as a click. */
+function useZoom(box: Box) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [zoom, setZoomState] = useState(() => {
+    try {
+      const z = Number(localStorage.getItem(ZOOM_KEY));
+      return z >= MIN_ZOOM && z <= MAX_ZOOM ? z : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const [center, setCenter] = useState({ x: box.minX + box.w / 2, y: box.minY + box.h / 2 });
+  const drag = useRef<{ px: number; py: number; cx: number; cy: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  const clampCenter = (c: { x: number; y: number }, z: number) => {
+    const w = box.w / z;
+    const h = box.h / z;
+    return {
+      x: Math.min(Math.max(c.x, box.minX + w / 2), box.minX + box.w - w / 2),
+      y: Math.min(Math.max(c.y, box.minY + h / 2), box.minY + box.h - h / 2),
+    };
+  };
+
+  const setZoom = (z: number, anchor?: { x: number; y: number }) => {
+    const nz = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+    try {
+      localStorage.setItem(ZOOM_KEY, String(nz));
+    } catch {
+      /* per-browser convenience only */
+    }
+    setCenter((c) => {
+      const a = anchor ?? c;
+      return clampCenter({ x: a.x + (c.x - a.x) * (zoom / nz), y: a.y + (c.y - a.y) * (zoom / nz) }, nz);
+    });
+    setZoomState(nz);
+  };
+
+  const toBoard = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    const ctm = svg?.getScreenCTM();
+    if (!svg || !ctm) return null;
+    const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+    return { x: pt.x, y: pt.y };
+  };
+
+  // Wheel zoom toward the cursor (native listener so the page itself doesn't scroll).
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const anchor = toBoard(e.clientX, e.clientY) ?? undefined;
+      setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), anchor);
+    };
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  });
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const d = drag.current;
+      const svg = svgRef.current;
+      if (!d || !svg || zoom <= 1) return;
+      const dx = e.clientX - d.px;
+      const dy = e.clientY - d.py;
+      if (!d.moved && Math.hypot(dx, dy) < 5) return;
+      d.moved = true;
+      const rect = svg.getBoundingClientRect();
+      const unitsPerPx = Math.max(box.w / zoom / rect.width, box.h / zoom / rect.height);
+      setCenter(clampCenter({ x: d.cx - dx * unitsPerPx, y: d.cy - dy * unitsPerPx }, zoom));
+    };
+    const onUp = () => {
+      if (drag.current?.moved) {
+        // Swallow the click that follows this drag, if the browser sends one; never a later click.
+        suppressClick.current = true;
+        setTimeout(() => (suppressClick.current = false), 0);
+      }
+      drag.current = null;
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  });
+
+  const w = box.w / zoom;
+  const h = box.h / zoom;
+  const c = clampCenter(center, zoom);
+  return {
+    svgRef,
+    zoom,
+    viewBox: `${c.x - w / 2} ${c.y - h / 2} ${w} ${h}`,
+    zoomIn: () => setZoom(zoom * 1.4),
+    zoomOut: () => setZoom(zoom / 1.4),
+    fit: () => setZoom(1),
+    svgProps: {
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.button !== 0) return;
+        drag.current = { px: e.clientX, py: e.clientY, cx: c.x, cy: c.y, moved: false };
+      },
+      onClickCapture: (e: React.MouseEvent) => {
+        if (suppressClick.current) {
+          suppressClick.current = false;
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      },
+    },
+  };
+}
+
 /** True for a few seconds after the robber lands on a new tile. */
 function useRobberMoved(robber: number): boolean {
   const prev = useRef(robber);
@@ -110,6 +235,7 @@ export function Board({ view, targets, selected, onVertex, onEdge, onHex }: Prop
   const civOf = (p: number) => view.players[p].civ;
   const nameOf = (p: number) => view.players[p].name;
   const recent = useRecentChanges(view);
+  const zoomer = useZoom(box);
   const robberMoved = useRobberMoved(view.robber);
   const production = useFreshProduction(view.production);
 
@@ -125,7 +251,16 @@ export function Board({ view, targets, selected, onVertex, onEdge, onHex }: Prop
   };
 
   return (
-    <svg className="board" viewBox={`${box.minX} ${box.minY} ${box.w} ${box.h}`} role="img" aria-label="Game board">
+    <div className="board-frame">
+    <svg
+      ref={zoomer.svgRef}
+      className={`board ${zoomer.zoom > 1 ? 'zoomed' : ''}`}
+      viewBox={zoomer.viewBox}
+      role="img"
+      aria-label="Game board"
+      data-zoom={zoomer.zoom.toFixed(2)}
+      {...zoomer.svgProps}
+    >
       <defs>
         <TerritoryPatterns />
         <pattern id="waves" width="0.8" height="0.5" patternUnits="userSpaceOnUse">
@@ -279,6 +414,19 @@ export function Board({ view, targets, selected, onVertex, onEdge, onHex }: Prop
           );
         })}
     </svg>
+      <div className="zoom-controls" aria-label="Zoom">
+        <button className="btn tiny" onClick={zoomer.zoomIn} disabled={zoomer.zoom >= MAX_ZOOM} title="Zoom in (or use the mouse wheel)" aria-label="Zoom in">
+          +
+        </button>
+        <button className="btn tiny" onClick={zoomer.zoomOut} disabled={zoomer.zoom <= MIN_ZOOM} title="Zoom out" aria-label="Zoom out">
+          −
+        </button>
+        <button className="btn tiny" onClick={zoomer.fit} disabled={zoomer.zoom <= MIN_ZOOM} title="Show the whole island">
+          Fit
+        </button>
+        {zoomer.zoom > 1 && <span className="zoom-hint">drag to pan</span>}
+      </div>
+    </div>
   );
 }
 
