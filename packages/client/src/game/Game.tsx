@@ -5,6 +5,7 @@ import { NoticeToasts, RaidBanner } from './Announcements';
 import { Board } from './Board';
 import { EndScreen } from './EndScreen';
 import { useAttention, useMuted } from './attention';
+import { useSoundEffects } from './sound';
 import { computeInteraction, myDecision, type Mode } from './interaction';
 import {
   ActionBar,
@@ -33,6 +34,7 @@ export function Game({ room }: { room: RoomState }) {
   }, [view.phase]);
   const [notice, setNotice] = useState<string | null>(null);
   useAttention(view, muted);
+  useSoundEffects(view, muted);
 
   // Drop stale modes when the turn or situation changes.
   useEffect(() => {

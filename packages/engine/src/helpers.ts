@@ -363,3 +363,39 @@ export function hexInfluence(g: GameLike, hexId: number): Influence[] {
     .map(([player, a]) => ({ player, weight: a.w, angle: Math.atan2(a.y, a.x) }))
     .sort((p, q) => p.angle - q.angle || p.player - q.player);
 }
+
+// ---------- discard suggestion (client helper) ----------
+
+/**
+ * Suggests which cards to give up when forced to discard: keeps what the next city, settlement
+ * and knight need plus the commodities for each next improvement, and sheds the biggest surplus
+ * first (resources before commodities). The player can still change it.
+ */
+export function suggestDiscard(hand: Hand, count: number, improvements: Record<Track, number>): Partial<Hand> {
+  const need: Hand = { brick: 1, lumber: 1, wool: 1, grain: 2, ore: 3, paper: 0, cloth: 0, coin: 0 };
+  const tracks: [Track, CardType][] = [
+    ['science', 'paper'],
+    ['trade', 'cloth'],
+    ['politics', 'coin'],
+  ];
+  for (const [track, c] of tracks) if (improvements[track] < 5) need[c] = improvements[track] + 1;
+  const left = { ...hand };
+  const out: Partial<Hand> = {};
+  for (let i = 0; i < count; i++) {
+    let best: CardType | null = null;
+    let bestScore = -Infinity;
+    for (const t of CARD_TYPES) {
+      if (left[t] <= 0) continue;
+      // surplus over what we want to keep; resources go before commodities on ties
+      const score = (left[t] - need[t]) * 10 + (isCommodity(t) ? 0 : 1) + left[t] / 100;
+      if (score > bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+    if (!best) break;
+    left[best]--;
+    out[best] = (out[best] ?? 0) + 1;
+  }
+  return out;
+}

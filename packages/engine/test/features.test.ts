@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateBoard, hexNeighbors } from '../src/board';
 import { RAIDERS, TOKEN_SEQUENCE } from '../src/data';
 import { createGame, upgradeState } from '../src/engine';
-import { handSize, victoryPoints, vpBreakdown } from '../src/helpers';
+import { handSize, suggestDiscard, victoryPoints, vpBreakdown } from '../src/helpers';
 import type { GameState } from '../src/types';
 import { viewFor } from '../src/view';
 import { act, rollWith, setHand, setupGame } from './util';
@@ -147,5 +147,21 @@ describe('raid record and notices', () => {
     expect(viewFor(s, 2).notices.map((n) => n.text)).toContain(`${s.players[0].name} stole 1 Wool from you.`);
     expect(viewFor(s, 1).notices).toEqual([]);
     expect(viewFor(s, 0).notices.map((n) => n.text)).toContain(`You stole 1 Wool from ${s.players[2].name}.`);
+  });
+});
+
+describe('discard suggestion', () => {
+  it('sheds surplus and keeps what the next builds need', () => {
+    const hand = { brick: 5, lumber: 1, wool: 1, grain: 2, ore: 3, paper: 0, cloth: 0, coin: 1 };
+    const out = suggestDiscard(hand, 6, { science: 0, trade: 0, politics: 0 });
+    expect(handSize(out)).toBe(6);
+    expect(out.brick).toBe(4);
+    for (const t of ['brick', 'lumber', 'wool', 'grain', 'ore', 'paper', 'cloth', 'coin'] as const) expect(out[t] ?? 0).toBeLessThanOrEqual(hand[t]);
+  });
+
+  it('gives up resources before commodities when nothing is surplus', () => {
+    const hand = { brick: 1, lumber: 1, wool: 1, grain: 2, ore: 3, paper: 1, cloth: 1, coin: 1 };
+    const out = suggestDiscard(hand, 2, { science: 0, trade: 0, politics: 0 });
+    expect((out.paper ?? 0) + (out.cloth ?? 0) + (out.coin ?? 0)).toBe(0);
   });
 });

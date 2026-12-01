@@ -207,6 +207,54 @@ type Scenario = { name: string; run: (t: Table) => Promise<void>; civs?: CivId[]
 
 const scenarios: Scenario[] = [
   {
+    name: 'sounds: other players hear the dice and building; muting silences them',
+    run: async (t) => {
+      const heard = (p: Page) => p.evaluate(() => (window as unknown as { __pangeaSounds: string[] }).__pangeaSounds);
+      for (const p of t.P) await p.evaluate(() => ((window as unknown as { __pangeaSounds: string[] }).__pangeaSounds = []));
+      await t.P[2].click('button:has-text("Sound on")');
+      await t.P[2].waitForSelector('button:has-text("Sound off")');
+      await patch(t.code, { 'flags.augury': { red: 2, yellow: 3 } });
+      await t.P[0].click('text=Roll dice');
+      await waitFor(t.code, 'rolled', (g) => g.rolled);
+      await patch(t.code, { 'players.0.hand': hand({ brick: 1, lumber: 1 }) });
+      await t.P[0].click('.btn.build:has-text("Road")');
+      await t.P[0].locator('[data-edge]').first().click({ force: true });
+      await waitFor(t.code, 'road built', (g) => Object.values(g.roads).filter((o) => o === 0).length === 3);
+      await sleep(600);
+      const ben = await heard(t.P[1]);
+      assert(ben.includes('dice') && ben.includes('build'), `Ben heard dice and a build (${ben.join(',')})`);
+      const muted = await heard(t.P[2]);
+      assert(!muted.includes('dice') && !muted.includes('build'), `muted player heard nothing (${muted.join(',')})`);
+    },
+  },
+  {
+    name: 'discard helper: Suggest fills in a valid discard',
+    run: async (t) => {
+      await patch(t.code, { 'players.1.hand': hand({ brick: 5, lumber: 1, wool: 1, ore: 2 }), 'flags.augury': { red: 3, yellow: 4 } });
+      await t.P[0].click('text=Roll dice');
+      await waitFor(t.code, 'discard', (g) => g.queue.some((q) => q.kind === 'discard' && q.player === 1));
+      await t.P[1].click('.decision button:has-text("Suggest")');
+      await t.P[1].click('.decision button:has-text("Discard (4/4)")');
+      const s = await waitFor(t.code, 'discarded', (g) => g.queue.every((q) => q.kind !== 'discard'));
+      assert(s.players[1].hand.brick === 1, `surplus brick discarded first (brick left: ${s.players[1].hand.brick})`);
+    },
+  },
+  {
+    name: 'knight readiness: count on the button, reason in the banner',
+    run: async (t) => {
+      const s = await getState(t.code);
+      const v = freeNextToRoad(s, 0);
+      await patch(t.code, { rolled: true, [`knights.${v}`]: { ...knight(0, 1, false) } });
+      const label = t.P[0].locator('.btn.build:has-text("Move knight") .knight-ready');
+      await label.filter({ hasText: '0 of 1 ready' }).waitFor({ timeout: 4000 });
+      await t.P[0].click('.btn.build:has-text("Move knight")');
+      await t.P[0].waitForSelector('.turn-banner .hint:has-text("inactive")');
+      await t.P[0].keyboard.press('Escape');
+      await patch(t.code, { [`knights.${v}.active`]: true });
+      await label.filter({ hasText: '1 of 1 ready' }).waitFor({ timeout: 4000 });
+    },
+  },
+  {
     name: 'rejoin: a lost device gets its seat back by link; switching device signs out the old one',
     run: async (t) => {
       // Cy's laptop dies.

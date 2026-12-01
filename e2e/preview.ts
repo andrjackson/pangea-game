@@ -77,6 +77,23 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
       await sleep(120);
     }
     const s = (await (await fetch(`${URL}/debug/${code}`)).json()) as GameState;
+    if (process.env.PREVIEW_CLAIM_ALL) {
+      // Art review: every edge gets a road owned by whichever player's quarter of the board it is in,
+      // so every tile shows civ art.
+      s.buildings = {};
+      s.roads = {};
+      for (const e of s.board.edges) {
+        const a = s.board.vertices[e.a];
+        const b = s.board.vertices[e.b];
+        const ang = Math.atan2((a.y + b.y) / 2, (a.x + b.x) / 2);
+        s.roads[e.id] = Math.floor(((ang + Math.PI) / (2 * Math.PI)) * s.players.length) % s.players.length;
+      }
+      await fetch(`${URL}/debug/${code}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roads: s.roads, buildings: s.buildings }) });
+      await sleep(500);
+      await pages[0].locator('.board').screenshot({ path: out });
+      console.log('wrote', out);
+      return;
+    }
     // grow each player's network
     let seed = 7;
     const rand = (n: number) => ((seed = (seed * 9301 + 49297) % 233280), Math.floor((seed / 233280) * n));

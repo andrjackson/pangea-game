@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { setupSeat, type PlayerView } from '@pangea/engine';
 import { describeDecision } from './Panels';
+import { playSound } from './sound';
 
 export interface Attention {
   /** Changes whenever there is a new reason to alert this player. */
@@ -30,45 +31,8 @@ export function attentionFor(view: PlayerView): Attention | null {
 }
 
 const MUTE_KEY = 'pangea:muted';
-let audio: AudioContext | null = null;
-
 function chime(): void {
-  try {
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
-    const t0 = audio.currentTime;
-    [660, 880].forEach((freq, i) => {
-      const osc = audio!.createOscillator();
-      const gain = audio!.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const start = t0 + i * 0.13;
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.18, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
-      osc.connect(gain).connect(audio!.destination);
-      osc.start(start);
-      osc.stop(start + 0.3);
-    });
-  } catch {
-    /* audio unavailable: the title still changes */
-  }
-}
-
-// Browsers only allow sound after the page has been interacted with; unlock on first click.
-if (typeof window !== 'undefined') {
-  window.addEventListener(
-    'pointerdown',
-    () => {
-      try {
-        audio ??= new AudioContext();
-        void audio.resume();
-      } catch {
-        /* ignore */
-      }
-    },
-    { once: true },
-  );
+  playSound('alert');
 }
 
 export function useMuted(): [boolean, () => void] {

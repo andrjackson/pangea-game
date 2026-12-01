@@ -102,6 +102,10 @@ Then `npm run host` as usual.
 - **Undo** takes back your last build, knight action, improvement or bank trade. It
   can't undo dice, cards, steals or trades with players.
 - **Hover** over any tile, piece or harbor for details.
+- **Sound**: small sound effects and a chime when the game needs you. Use the
+  Sound on/off button in the top bar.
+- **Discarding on a 7**: the **Suggest** button picks a sensible discard (keeps what
+  your next build needs); change it as you like before confirming.
 - **Territory** is just for looks: tiles take on the style of whichever civs have
   spread onto them with roads, settlements and cities, and shared tiles are split
   between those civs.

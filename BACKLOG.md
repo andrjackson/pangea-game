@@ -27,19 +27,20 @@ Status tags:
 
 ## Up next
 
-1. `[ready]` **Subtle sound effects** for dice, building, and raids, using the existing
-   Sound on/off toggle (WebAudio, no audio files).
-2. `[ready]` **More civ tile art.** Territory tiles use civ-specific trees, crops and
-   animals, but hills, mountains and desert still use the shared drawings. Give each civ
-   its own take (e.g. Roman terracotta kilns, Japanese Fuji-style peaks, Persian
-   qanats in the desert), keeping the art's current flat style and palette.
-3. `[ready]` **Discard helper.** When a 7 makes you discard, add a "suggest" button
-   that pre-selects a sensible discard (keep what your next build needs), which you can
-   still edit before confirming.
-4. `[ready]` **Knight readiness at a glance.** In the action bar, show how many of your
-   knights can act this turn, and highlight them on the board when "Move knight" or
-   "Chase robber" is picked (the targets already appear; add a count and a hint when
-   none can act and why).
+1. `[ready]` **Keyboard shortcuts.** R rolls, E ends the turn, 1–7 pick the build buttons
+   (road, settlement, city, wall, knight, activate, promote), M moves a knight, Esc
+   cancels, and ? opens a small help panel listing them. Ignore keys while typing in an
+   input. Add an `e2e/run.ts` scenario.
+2. `[ready]` **Board zoom for small laptop screens.** Zoom in/out buttons on the board
+   plus drag-to-pan when zoomed, and a "fit" button. Remember the zoom level per browser
+   (localStorage, wrapped in try/catch). Clicks on targets must still work when zoomed.
+3. `[ready]` **"While you were away" summary.** When a player reconnects or comes back
+   to the tab after other players have taken turns, show a short dismissible summary of
+   what happened since their last action (built, stole, raids, who's ahead), taken from
+   the game log.
+4. `[ready]` **Dice roll animation.** A brief tumble of the three dice in the top bar
+   before the result settles (about half a second, skipped when the tab is hidden), in
+   the existing flat style.
 5. `[needs decision]` **Easier hosting.** A permanent link (named Cloudflare tunnel,
    needs a domain) or cloud hosting so the host PC can be off. Only if the changing
    tunnel link is a real annoyance.
@@ -52,6 +53,13 @@ Status tags:
 
 ## Done
 
+- `[done]` Sound effects (dice, building, upgrades, knights, raids, gains, losses) behind
+  the Sound on/off toggle.
+- `[done]` Discard helper: Suggest and Reset buttons on the discard and give-cards pickers.
+- `[done]` Knight readiness: "n of m ready" on Move knight, "n next to it" on Chase
+  robber, and the reason in the banner when none can act.
+- `[done]` Civ art for hills, mountains and desert, so every terrain has a version
+  per civ.
 - `[done]` Rejoin from another device: one-time "Rejoin link" / "Switch device" links
   that move a seat to a new browser and sign out the old one.
 - `[done]` Raid announcement banner for everyone (strength vs. defense and the outcome).

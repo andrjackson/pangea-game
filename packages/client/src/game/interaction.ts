@@ -34,6 +34,24 @@ export type Mode =
   | { t: 'metropolis'; track: Track }
   | { t: 'card'; card: ProgressId; picks: number[] };
 
+/** How many of my knights can act this turn, and if none, why not. */
+export function knightReadiness(view: PlayerView): { ready: number; byRobber: number; label: string; reason: string } {
+  const mine = Object.entries(view.knights).filter(([, k]) => k.owner === view.me);
+  const ready = mine.filter(([, k]) => canKnightAct(k, view.turn));
+  const byRobber = ready.filter(([v]) => view.board.vertices[Number(v)].hexes.includes(view.robber)).length;
+  if (!mine.length) return { ready: 0, byRobber: 0, label: 'no knights', reason: 'Raise a knight first (wool + ore).' };
+  if (ready.length) return { ready: ready.length, byRobber, label: `${ready.length} of ${mine.length} ready`, reason: '' };
+  const inactive = mine.filter(([, k]) => !k.active).length;
+  const justActivated = mine.filter(([, k]) => k.active && k.activatedOnTurn === view.turn).length;
+  const used = mine.filter(([, k]) => k.active && k.actedOnTurn === view.turn).length;
+  const why = [
+    inactive ? `${inactive} inactive (activate for 1 grain; they can act next turn)` : '',
+    justActivated ? `${justActivated} activated this turn (can act next turn)` : '',
+    used ? `${used} already acted this turn` : '',
+  ].filter(Boolean);
+  return { ready: 0, byRobber: 0, label: `0 of ${mine.length} ready`, reason: `No knight can act: ${why.join('; ')}.` };
+}
+
 export interface Interaction {
   targets: Targets;
   hint: string | null;
@@ -151,7 +169,7 @@ export function computeInteraction(view: PlayerView, mode: Mode | null): Interac
       if (mode.from === undefined)
         return {
           targets: { vertices: new Set(myKnights.filter((v) => canKnightAct(view.knights[v], view.turn))) },
-          hint: 'Choose a knight to move.',
+          hint: knightReadiness(view).ready ? 'Choose a knight to move.' : knightReadiness(view).reason,
           pick: (_k, id) => ({ mode: { t: 'move', from: id } }),
         };
       return {

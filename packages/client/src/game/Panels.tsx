@@ -14,6 +14,7 @@ import {
   TRACK_INFO,
   bankRate,
   describeCards,
+  suggestDiscard,
   handSize,
   type Action,
   type CardType,
@@ -27,7 +28,7 @@ import { CivEmblem } from '../art/civ';
 import { RaiderArt } from '../art/raiders';
 import { CARD_COLOR, CardIcon } from '../art/tiles';
 import type { RoomState } from '../net';
-import { BOARD_CARDS, type Mode } from './interaction';
+import { BOARD_CARDS, knightReadiness, type Mode } from './interaction';
 import { RejoinButton } from './Rejoin';
 
 type Send = (a: Action) => Promise<boolean>;
@@ -67,7 +68,20 @@ function CostLine({ cost }: { cost: Partial<Hand> }) {
 }
 
 /** Pick an exact number of cards from a hand. */
-export function CardPicker({ hand, count, onConfirm, label }: { hand: Hand; count: number; onConfirm: (cards: Partial<Hand>) => void; label: string }) {
+export function CardPicker({
+  hand,
+  count,
+  onConfirm,
+  label,
+  suggest,
+}: {
+  hand: Hand;
+  count: number;
+  onConfirm: (cards: Partial<Hand>) => void;
+  label: string;
+  /** Optional: a suggested selection the player can accept or adjust. */
+  suggest?: () => Partial<Hand>;
+}) {
   const [sel, setSel] = useState<Partial<Hand>>({});
   const total = handSize(sel);
   return (
@@ -87,9 +101,21 @@ export function CardPicker({ hand, count, onConfirm, label }: { hand: Hand; coun
           );
         })}
       </div>
-      <button className="btn primary" disabled={total !== count} onClick={() => onConfirm(sel)}>
-        {label} ({total}/{count})
-      </button>
+      <div className="btn-row">
+        {suggest && (
+          <button className="btn ghost" onClick={() => setSel(suggest())} title="Keeps what your next city, settlement and knight need, plus commodities for your next improvements">
+            Suggest
+          </button>
+        )}
+        {total > 0 && (
+          <button className="btn ghost" onClick={() => setSel({})}>
+            Reset
+          </button>
+        )}
+        <button className="btn primary" disabled={total !== count} onClick={() => onConfirm(sel)}>
+          {label} ({total}/{count})
+        </button>
+      </div>
     </div>
   );
 }
@@ -255,9 +281,27 @@ export function DecisionPanel({ view, decision, send }: { view: PlayerView; deci
   const body = (() => {
     switch (decision.kind) {
       case 'discard':
-        return <CardPicker key={decision.group} hand={hand} count={decision.count} label="Discard" onConfirm={(cards) => send({ type: 'discard', cards })} />;
+        return (
+          <CardPicker
+            key={decision.group}
+            hand={hand}
+            count={decision.count}
+            label="Discard"
+            suggest={() => suggestDiscard(hand, decision.count, me.improvements)}
+            onConfirm={(cards) => send({ type: 'discard', cards })}
+          />
+        );
       case 'giveCards':
-        return <CardPicker key={decision.group} hand={hand} count={decision.count} label={`Give to ${nameOf(view, decision.to)}`} onConfirm={(cards) => send({ type: 'giveCards', cards })} />;
+        return (
+          <CardPicker
+            key={decision.group}
+            hand={hand}
+            count={decision.count}
+            label={`Give to ${nameOf(view, decision.to)}`}
+            suggest={() => suggestDiscard(hand, decision.count, me.improvements)}
+            onConfirm={(cards) => send({ type: 'giveCards', cards })}
+          />
+        );
       case 'tributeTake':
         return view.reveal.hand ? (
           <CardPicker key={decision.group} hand={view.reveal.hand.hand} count={decision.count} label="Take" onConfirm={(cards) => send({ type: 'tributeTake', cards })} />
@@ -828,6 +872,7 @@ export function ActionBar({ view, send, mode, setMode, armoryPicks }: { view: Pl
         </button>
       </div>
     );
+  const knights = knightReadiness(view);
   const builds: { m: Mode['t']; label: string; cost: Partial<Hand>; free?: boolean }[] = [
     { m: 'road', label: 'Road', cost: COSTS.road, free: view.flags.freeRoads > 0 },
     { m: 'settlement', label: 'Settlement', cost: COSTS.settlement },
@@ -846,13 +891,23 @@ export function ActionBar({ view, send, mode, setMode, armoryPicks }: { view: Pl
             <CostLine cost={b.free ? {} : b.cost} />
           </button>
         ))}
-        <button className={`btn build ${mode?.t === 'move' ? 'on' : ''}`} onClick={() => setMode(mode?.t === 'move' ? null : { t: 'move' })}>
+        <button
+          className={`btn build ${mode?.t === 'move' ? 'on' : ''}`}
+          disabled={knights.label === 'no knights'}
+          title={knights.reason}
+          onClick={() => setMode(mode?.t === 'move' ? null : { t: 'move' })}
+        >
           <span>Move knight</span>
-          <span className="cost muted">or displace</span>
+          <span className="cost muted knight-ready">{knights.label}</span>
         </button>
-        <button className={`btn build ${mode?.t === 'chase' ? 'on' : ''}`} disabled={!view.robberActive} onClick={() => setMode(mode?.t === 'chase' ? null : { t: 'chase' })}>
+        <button
+          className={`btn build ${mode?.t === 'chase' ? 'on' : ''}`}
+          disabled={!view.robberActive || !knights.byRobber}
+          title={!view.robberActive ? 'The robber sleeps until the raiders first land.' : knights.byRobber ? '' : 'None of your ready knights stands next to the robber.'}
+          onClick={() => setMode(mode?.t === 'chase' ? null : { t: 'chase' })}
+        >
           <span>Chase robber</span>
-          <span className="cost muted">active knight</span>
+          <span className="cost muted">{view.robberActive ? `${knights.byRobber} next to it` : 'robber asleep'}</span>
         </button>
       </div>
       <div className="turn-buttons">
