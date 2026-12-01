@@ -39,7 +39,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   try {
     const pages = [];
     for (let i = 0; i < civs.length; i++) {
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+      const ctx = await browser.newContext({
+        viewport: { width: Number(process.env.PREVIEW_W ?? 1440), height: Number(process.env.PREVIEW_H ?? 900) },
+        deviceScaleFactor: process.env.PREVIEW_PAGE ? 1 : 2,
+      });
       const p = await ctx.newPage();
       await p.goto(URL);
       pages.push(p);
@@ -112,7 +115,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     s.buildings[firstCity].wall = true;
     await fetch(`${URL}/debug/${code}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roads: s.roads, buildings: s.buildings }) });
     await sleep(500);
-    await pages[0].locator('.board').screenshot({ path: out });
+    if (process.env.PREVIEW_PAGE) await pages[0].screenshot({ path: out });
+    else await pages[0].locator('.board').screenshot({ path: out });
     console.log('wrote', out);
   } finally {
     await browser.close();
