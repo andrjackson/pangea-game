@@ -116,7 +116,18 @@ function Lobby({ room }: { room: RoomState }) {
       {rulesOpen && <RulesReference winVp={room.options.winVp} onClose={() => setRulesOpen(false)} />}
 
       <section className="panel">
-        <h2>At the table ({room.seats.length}/4)</h2>
+        <div className="table-head">
+          <h2>At the table ({room.seats.length}/4)</h2>
+          {room.isHost && room.seats.length < 4 && (
+            <button
+              className="btn tiny"
+              onClick={() => api.addBot().catch((e) => setError((e as Error).message))}
+              title="Fill a seat with a simple bot so you can test the game on your own. Bots play plainly; they're for testing, not a real challenge."
+            >
+              + Add test bot
+            </button>
+          )}
+        </div>
         <ul className="seat-list">
           {room.seats.map((s, i) => (
             <li key={s.name} className={s.connected ? '' : 'away'}>
@@ -125,8 +136,14 @@ function Lobby({ room }: { room: RoomState }) {
                 <strong>{s.name}</strong>
                 {s.isYou && <span className="tag">you</span>}
                 {s.isHost && <span className="tag">host</span>}
+                {s.bot && <span className="tag bot-tag">test bot</span>}
                 <div className="muted">{s.civ ? CIVS[s.civ].name : 'choosing…'}</div>
                 <RejoinButton room={room} seatIndex={i} />
+                {s.bot && room.isHost && (
+                  <button className="btn tiny ghost" onClick={() => api.removeBot(i).catch((e) => setError((e as Error).message))}>
+                    Remove
+                  </button>
+                )}
               </div>
             </li>
           ))}

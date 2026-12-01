@@ -436,6 +436,7 @@ export function PlayerList({ view, room }: { view: PlayerView; room?: RoomState 
                   if (!seat) return null;
                   return (
                     <>
+                      {seat.bot && <span className="tag bot-tag">test bot</span>}
                       {!seat.connected && <span className="tag away-tag">away</span>}
                       <RejoinButton room={room} seatIndex={seatIndex} />
                     </>

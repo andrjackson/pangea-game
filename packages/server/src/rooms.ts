@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 
 import { join } from 'node:path';
 import {
   CIVS,
+  CIV_IDS,
   DEFAULT_OPTIONS,
   RuleError,
   applyAction,
@@ -19,6 +20,8 @@ export interface Seat {
   token: string;
   name: string;
   civ: CivId | null;
+  /** A test bot the server plays for. */
+  bot?: boolean;
 }
 
 export interface Room {
@@ -61,6 +64,40 @@ export class RoomStore {
 
   get count(): number {
     return this.rooms.size;
+  }
+
+  all(): Room[] {
+    return [...this.rooms.values()];
+  }
+
+  /** Adds a test bot to the table (host only, before the game starts). */
+  addBot(code: string, token: string): Room {
+    const room = this.require(code);
+    if (room.game) throw new LobbyError('Bots can only join before the game starts.');
+    if (room.host !== token) throw new LobbyError('Only the host can add test bots.');
+    if (room.seats.length >= 4) throw new LobbyError('The table is full (4 players).');
+    const free = CIV_IDS.filter((c) => !room.seats.some((s) => s.civ === c));
+    let n = 1;
+    while (room.seats.some((s) => s.name === `Test bot ${n}`)) n++;
+    room.seats.push({ token: randomBytes(16).toString('hex'), name: `Test bot ${n}`, civ: free[randomInt(free.length)], bot: true });
+    this.save(room);
+    return room;
+  }
+
+  removeBot(code: string, token: string, seatIndex: number): Room {
+    const room = this.require(code);
+    if (room.game) throw new LobbyError('Bots can only leave before the game starts.');
+    if (room.host !== token) throw new LobbyError('Only the host can remove test bots.');
+    if (!room.seats[seatIndex]?.bot) throw new LobbyError('That seat is not a bot.');
+    room.seats.splice(seatIndex, 1);
+    this.save(room);
+    return room;
+  }
+
+  /** Game player indices that are bots. */
+  botPlayers(room: Room): number[] {
+    if (!room.game) return [];
+    return room.order.map((t, i) => (room.seats.find((s) => s.token === t)?.bot ? i : -1)).filter((i) => i >= 0);
   }
 
   get(code: string): Room | undefined {

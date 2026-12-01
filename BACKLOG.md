@@ -56,6 +56,9 @@ Status tags:
 
 ## Done
 
+- `[done]` Test bots: "+ Add test bot" in the lobby; bots play their turns, answer every
+  decision and respond to trades; every bot move is checked against the rules; engine
+  tests play bot-only games to a winner.
 - `[done]` Rules reference ("Rules" in the top bar, "How to play" in the lobby): turn steps,
   costs, production, improvements, knights, raiders, sevens, trading, all 25 progress
   cards with search, and scoring.

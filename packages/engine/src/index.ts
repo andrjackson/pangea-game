@@ -5,3 +5,4 @@ export { createGame, applyAction, activeDecisions, describeCards, setupSeat, upg
 export { viewFor } from './view';
 export type { PlayerView, ViewPlayer } from './view';
 export { hexCorners, hexNeighbors } from './board';
+export { botAction, nextBotMove, waitingPlayers } from './bot';

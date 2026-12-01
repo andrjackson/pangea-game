@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
-import { viewFor, type Action, type CivId, type GameOptions } from '@pangea/engine';
+import { RuleError, nextBotMove, viewFor, type Action, type CivId, type GameOptions } from '@pangea/engine';
 import { RoomStore, errorMessage, type Room } from './rooms';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -14,6 +14,7 @@ const DATA_DIR = process.env.PANGEA_DATA ?? join(root, 'data', 'games');
 const REPORTS_DIR = process.env.PANGEA_REPORTS ?? join(DATA_DIR, '..', 'reports');
 const CLIENT_DIST = join(root, 'packages', 'client', 'dist');
 
+const BOT_DELAY_MS = Number(process.env.PANGEA_BOT_DELAY_MS ?? 700);
 const store = new RoomStore(DATA_DIR);
 const app = express();
 const http = createServer(app);
@@ -77,7 +78,8 @@ function roomPayload(room: Room, token: string) {
       civ: s.civ,
       isHost: s.token === room.host,
       isYou: s.token === token,
-      connected: isConnected(room.code, s.token),
+      bot: !!s.bot,
+      connected: s.bot ? true : isConnected(room.code, s.token),
     })),
     view: room.game && me >= 0 ? viewFor(room.game, me) : null,
   };
@@ -92,6 +94,42 @@ function broadcast(room: Room): void {
     if (session.code !== room.code) continue;
     io.to(id).emit('room', roomPayload(room, session.token));
   }
+  scheduleBots(room);
+}
+
+// ---- test bots: the server plays their moves, one at a time with a short pause ----
+
+const botTimers = new Map<string, NodeJS.Timeout>();
+const botSteps = new Map<string, { turn: number; steps: number }>();
+
+function scheduleBots(room: Room): void {
+  if (!room.game || room.game.phase === 'ended' || botTimers.has(room.code)) return;
+  const bots = store.botPlayers(room);
+  if (!bots.length) return;
+  const game = room.game;
+  const count = botSteps.get(room.code);
+  const steps = count && count.turn === game.turn ? count.steps : 0;
+  const next = nextBotMove(game, bots, steps);
+  if (!next) return;
+  const timer = setTimeout(() => {
+    botTimers.delete(room.code);
+    const current = store.get(room.code);
+    if (!current?.game || current.game !== game) {
+      if (current) scheduleBots(current);
+      return;
+    }
+    const token = current.order[next.player];
+    try {
+      store.act(current.code, token, next.action);
+      if (next.player === game.current) botSteps.set(current.code, { turn: game.turn, steps: steps + 1 });
+    } catch (err) {
+      // Bots only send moves the rules accept, so this should never happen; log it and stop for this state.
+      console.warn(`Test bot move rejected in ${current.code}:`, err instanceof RuleError ? err.message : err);
+      return;
+    }
+    broadcast(current);
+  }, BOT_DELAY_MS);
+  botTimers.set(room.code, timer);
 }
 
 function attach(socket: Socket, room: Room, token: string): void {
@@ -194,6 +232,10 @@ io.on('connection', (socket) => {
     })(msg, ack),
   );
   socket.on('rematch', (msg: unknown, ack) => withSession((s) => store.rematch(s.code, s.token))(msg, ack));
+  socket.on('addBot', (msg: unknown, ack) => withSession((s) => store.addBot(s.code, s.token))(msg, ack));
+  socket.on('removeBot', (msg: { seat?: number }, ack) =>
+    withSession((s) => store.removeBot(s.code, s.token, Number(msg?.seat)))(msg, ack),
+  );
   socket.on('action', (msg: { action: Action }, ack) =>
     withSession((s) => store.act(s.code, s.token, msg?.action))(msg, ack),
   );
@@ -246,6 +288,9 @@ io.on('connection', (socket) => {
     }
   });
 });
+
+// Resume any bot games that were mid-turn when the server stopped.
+for (const room of store.all()) scheduleBots(room);
 
 http.listen(PORT, () => {
   console.log(`Pangea server listening on http://localhost:${PORT}`);

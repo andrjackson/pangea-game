@@ -9,7 +9,7 @@ export function RejoinButton({ room, seatIndex }: { room: RoomState; seatIndex: 
   const seat = room.seats[seatIndex];
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState('');
-  if (!seat || !(room.isHost || seat.isYou || !seat.connected)) return null;
+  if (!seat || seat.bot || !(room.isHost || seat.isYou || !seat.connected)) return null;
   return (
     <>
       <button

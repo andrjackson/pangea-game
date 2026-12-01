@@ -42,7 +42,7 @@ async function startServer(): Promise<{ proc: ChildProcess; dataDir: string }> {
   if (!existsSync(join(root, 'packages/client/dist/index.html'))) throw new Error('Run "npm run build" first.');
   const dataDir = mkdtempSync(join(tmpdir(), 'pangea-e2e-'));
   const proc = spawn(process.execPath, [join(root, 'node_modules/tsx/dist/cli.mjs'), join(root, 'packages/server/src/index.ts')], {
-    env: { ...process.env, PORT: String(PORT), PANGEA_DEBUG: '1', PANGEA_DATA: join(dataDir, 'games') },
+    env: { ...process.env, PORT: String(PORT), PANGEA_DEBUG: '1', PANGEA_DATA: join(dataDir, 'games'), PANGEA_BOT_DELAY_MS: '40' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 60; i++) {
@@ -203,9 +203,70 @@ function chainFrom(s: GameState, start: number): [number, number, number] {
 // scenarios
 // ---------------------------------------------------------------------------
 
-type Scenario = { name: string; run: (t: Table) => Promise<void>; civs?: CivId[]; lobby?: (pages: Page[]) => Promise<void> };
+type Scenario = {
+  name: string;
+  run?: (t: Table) => Promise<void>;
+  /** Scenarios that set up their own table (e.g. one human plus bots). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  standalone?: (browser: any) => Promise<void>;
+  civs?: CivId[];
+  lobby?: (pages: Page[]) => Promise<void>;
+};
 
 const scenarios: Scenario[] = [
+  {
+    name: 'test bots: one person plus two bots play several full rounds',
+    standalone: async (browser) => {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const p = await ctx.newPage();
+      const errors: string[] = [];
+      p.on('pageerror', (e: Error) => errors.push(e.message));
+      try {
+        await p.goto(URL);
+        await p.fill('input', 'Solo');
+        await p.click('text=Create a new game');
+        await p.waitForSelector('.code-box strong');
+        const code = (await p.textContent('.code-box strong')).trim();
+        await p.click('button:has-text("Add test bot")');
+        await p.click('button:has-text("Add test bot")');
+        await p.waitForFunction(() => document.querySelectorAll('.seat-list li').length === 3);
+        assert((await p.locator('.seat-list .bot-tag').count()) === 2, 'two bot seats tagged');
+        await p.locator('.civ-card:not([disabled])').first().click();
+        await p.click('text=Start the game');
+        await p.waitForSelector('.board');
+        const deadline = Date.now() + 120000;
+        let s = await getState(code);
+        while (s.turn < 7 && s.phase !== 'ended' && Date.now() < deadline) {
+          if (await p.locator('.decision').count()) {
+            if (await p.locator('.decision button:has-text("Suggest")').count()) {
+              await p.click('.decision button:has-text("Suggest")');
+              await p.locator('.decision button.primary').click();
+            } else if (await p.locator('.target').count()) {
+              await p.locator('.target').first().click({ force: true });
+            } else {
+              await p.locator('.decision button').first().click();
+            }
+          } else if (await p.locator('.target').count()) {
+            await p.locator('.target').first().click({ force: true });
+          } else if (await p.locator('button:has-text("Roll dice")').count()) {
+            await p.click('button:has-text("Roll dice")');
+          } else if (await p.locator('button:has-text("End turn")').count()) {
+            await p.click('button:has-text("End turn")');
+          }
+          await sleep(150);
+          s = await getState(code);
+        }
+        assert(s.turn >= 7 || s.phase === 'ended', `game reached turn ${s.turn} with bots taking their turns`);
+        if (process.env.PANGEA_SHOTS) await p.screenshot({ path: join(process.env.PANGEA_SHOTS, 'solo-with-bots.png') });
+        const human = s.players.find((pl) => pl.name === 'Solo')!.id;
+        const botPieces = Object.values(s.buildings).filter((b) => b.owner !== human).length;
+        assert(botPieces >= 4, `bots placed and built (${botPieces} bot buildings)`);
+        assert(errors.length === 0, `no page errors (${errors.join('; ')})`);
+      } finally {
+        await ctx.close();
+      }
+    },
+  },
   {
     name: 'rules reference: sections, card search, also from the lobby',
     lobby: async (pages) => {
@@ -851,9 +912,19 @@ async function shipSeed(): Promise<number> {
   try {
     for (const sc of scenarios) {
       if (only && !sc.name.includes(only)) continue;
+      if (sc.standalone) {
+        try {
+          await sc.standalone(browser);
+          console.log(`PASS  ${sc.name}`);
+        } catch (err) {
+          failed++;
+          console.log(`FAIL  ${sc.name}\n      ${(err as Error).message}`);
+        }
+        continue;
+      }
       const t = await table(browser, sc.civs, sc.lobby);
       try {
-        await sc.run(t);
+        await sc.run!(t);
         assert(t.errors.length === 0, `no page errors (${t.errors.join('; ')})`);
         console.log(`PASS  ${sc.name}`);
       } catch (err) {

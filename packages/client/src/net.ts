@@ -9,6 +9,8 @@ export interface SeatInfo {
   civ: CivId | null;
   isHost: boolean;
   isYou: boolean;
+  /** A test bot the server plays for. */
+  bot: boolean;
   connected: boolean;
 }
 
@@ -79,6 +81,8 @@ export const api = {
   act: (action: Action) => must('action', { action }),
   report: (note: string) => must('report', { note }),
   rematch: () => must('rematch', {}),
+  addBot: () => must('addBot', {}),
+  removeBot: (seat: number) => must('removeBot', { seat }),
   setOptions: (opts: Partial<GameOptions>) => must('setOptions', opts),
   /** A one-time link that moves a seat to another device. */
   async rejoinLink(seat: number): Promise<string> {

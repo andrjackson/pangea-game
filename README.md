@@ -74,6 +74,17 @@ Keep the host PC awake. If it sleeps or the server stops, the game pauses; resta
 `npm run host` and everyone's browser reconnects to the same game. Games are saved
 after every move in `data/games/` (delete a file there to remove a finished game).
 
+### Testing on your own
+
+Create a game, then click **+ Add test bot** in the lobby (once or twice) to fill the
+other seats. Bots take their turns and answer every decision on their own, with a short
+pause so you can follow along, and they'll answer your trade offers. They play plainly:
+they're for trying the game out alone, not a real challenge. You can also play several
+seats yourself by joining from a private window and a second browser.
+
+To check friends can reach you, start the tunnel and open its link on your phone or on
+another network; if the lobby loads, they can join too.
+
 ### Updating
 
 ```bash

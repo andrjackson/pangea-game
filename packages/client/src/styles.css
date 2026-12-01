@@ -1402,3 +1402,18 @@ select {
   padding: 2px 8px;
   border-radius: 99px;
 }
+
+/* test bots */
+.bot-tag {
+  background: #dfe8f1;
+  color: #2b4a66;
+}
+.table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.table-head h2 {
+  margin: 0 0 8px;
+}
