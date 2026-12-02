@@ -18,6 +18,7 @@ import {
 } from '@pangea/engine';
 import { CardIcon } from '../art/tiles';
 import { TERRAIN_NAME } from '../art/tiles';
+import { SHORTCUTS } from './shortcuts';
 
 const SECTIONS = [
   ['turn', 'Your turn'],
@@ -30,6 +31,7 @@ const SECTIONS = [
   ['trade', 'Trading'],
   ['cards', 'Progress cards'],
   ['score', 'Scoring'],
+  ['keys', 'Keyboard'],
 ] as const;
 type SectionId = (typeof SECTIONS)[number][0];
 
@@ -383,6 +385,25 @@ export function RulesReference({ winVp, onClose, initial = 'turn' }: { winVp: nu
             </tr>
           </tbody>
         </table>
+      );
+      break;
+    case 'keys':
+      body = (
+        <>
+          <table className="rule-table shortcuts">
+            <tbody>
+              {SHORTCUTS.map((k) => (
+                <tr key={k.keys}>
+                  <th>
+                    <kbd>{k.keys}</kbd>
+                  </th>
+                  <td>{k.what}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted small">Shortcuts do the same as the buttons, only when that button could be used. They're ignored while you type in a box.</p>
+        </>
       );
       break;
   }

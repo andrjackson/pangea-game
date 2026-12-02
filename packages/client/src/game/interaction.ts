@@ -1,4 +1,6 @@
 import {
+  CARD_TYPES,
+  COSTS,
   canKnightAct,
   canPlaceSetupRoad,
   hasRoadAt,
@@ -15,6 +17,7 @@ import {
   setupSeat,
   type Action,
   type Decision,
+  type Hand,
   type PlayerView,
   type ProgressId,
   type Track,
@@ -50,6 +53,26 @@ export function knightReadiness(view: PlayerView): { ready: number; byRobber: nu
     used ? `${used} already acted this turn` : '',
   ].filter(Boolean);
   return { ready: 0, byRobber: 0, label: `0 of ${mine.length} ready`, reason: `No knight can act: ${why.join('; ')}.` };
+}
+
+export type BuildMode = 'road' | 'settlement' | 'city' | 'wall' | 'knight' | 'activate' | 'promote';
+
+/** The build buttons in action-bar order (shortcut keys 1–7), and whether each can be used now. */
+export function buildOptions(view: PlayerView): { m: BuildMode; label: string; cost: Partial<Hand>; free: boolean; enabled: boolean }[] {
+  const hand = view.players[view.me].hand!;
+  const can = (cost: Partial<Hand>) => CARD_TYPES.every((t) => hand[t] >= (cost[t] ?? 0));
+  const free = view.flags.freeRoads > 0;
+  return (
+    [
+      ['road', 'Road', free],
+      ['settlement', 'Settlement', false],
+      ['city', 'City', false],
+      ['wall', 'Wall', false],
+      ['knight', 'Knight', false],
+      ['activate', 'Activate', false],
+      ['promote', 'Promote', false],
+    ] as const
+  ).map(([m, label, isFree]) => ({ m, label, cost: COSTS[m], free: isFree, enabled: isFree || can(COSTS[m]) }));
 }
 
 export interface Interaction {
