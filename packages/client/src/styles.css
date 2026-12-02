@@ -1332,6 +1332,25 @@ select {
 .rule-table.compact {
   width: auto;
 }
+.rule-table.shortcuts th {
+  width: 1%;
+  white-space: nowrap;
+}
+.rule-table kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 7px;
+  border: 1px solid var(--bronze);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--parchment);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
 .rule-cost {
   display: inline-flex;
   flex-wrap: wrap;

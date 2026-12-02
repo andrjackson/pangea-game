@@ -6,7 +6,6 @@ import {
   CARD_TYPES,
   CIVS,
   COMMODITIES,
-  COSTS,
   KNIGHT_NAMES,
   PROGRESS,
   RESOURCES,
@@ -28,7 +27,7 @@ import { CivEmblem } from '../art/civ';
 import { RaiderArt } from '../art/raiders';
 import { CARD_COLOR, CardIcon } from '../art/tiles';
 import type { RoomState } from '../net';
-import { BOARD_CARDS, knightReadiness, type Mode } from './interaction';
+import { BOARD_CARDS, buildOptions, knightReadiness, type Mode } from './interaction';
 import { RejoinButton } from './Rejoin';
 
 type Send = (a: Action) => Promise<boolean>;
@@ -875,34 +874,29 @@ function CardPlayer({ view, card, send, setMode, onClose }: { view: PlayerView; 
 }
 
 export function ActionBar({ view, send, mode, setMode, armoryPicks }: { view: PlayerView; send: Send; mode: Mode | null; setMode: (m: Mode | null) => void; armoryPicks: number[] }) {
-  const me = view.players[view.me];
-  const hand = me.hand!;
   const myTurn = view.phase === 'play' && view.current === view.me && view.queue.length === 0;
-  const can = (cost: Partial<Hand>) => CARD_TYPES.every((t) => hand[t] >= (cost[t] ?? 0));
   if (!myTurn) return <div className="actions" />;
   if (!view.rolled)
     return (
       <div className="actions">
-        <button className="btn primary big" onClick={() => send({ type: 'roll' })}>
+        <button className="btn primary big" onClick={() => send({ type: 'roll' })} title="Shortcut: R">
           Roll dice
         </button>
       </div>
     );
   const knights = knightReadiness(view);
-  const builds: { m: Mode['t']; label: string; cost: Partial<Hand>; free?: boolean }[] = [
-    { m: 'road', label: 'Road', cost: COSTS.road, free: view.flags.freeRoads > 0 },
-    { m: 'settlement', label: 'Settlement', cost: COSTS.settlement },
-    { m: 'city', label: 'City', cost: COSTS.city },
-    { m: 'wall', label: 'Wall', cost: COSTS.wall },
-    { m: 'knight', label: 'Knight', cost: COSTS.knight },
-    { m: 'activate', label: 'Activate', cost: COSTS.activate },
-    { m: 'promote', label: 'Promote', cost: COSTS.promote },
-  ];
+  const builds = buildOptions(view);
   return (
     <div className="actions">
       <div className="build-grid">
-        {builds.map((b) => (
-          <button key={b.m} className={`btn build ${mode?.t === b.m ? 'on' : ''}`} disabled={!b.free && !can(b.cost)} onClick={() => setMode(mode?.t === b.m ? null : ({ t: b.m } as Mode))}>
+        {builds.map((b, i) => (
+          <button
+            key={b.m}
+            className={`btn build ${mode?.t === b.m ? 'on' : ''}`}
+            disabled={!b.enabled}
+            title={`Shortcut: ${i + 1}`}
+            onClick={() => setMode(mode?.t === b.m ? null : { t: b.m })}
+          >
             <span>{b.free ? `${b.label} (free)` : b.label}</span>
             <CostLine cost={b.free ? {} : b.cost} />
           </button>
@@ -910,7 +904,7 @@ export function ActionBar({ view, send, mode, setMode, armoryPicks }: { view: Pl
         <button
           className={`btn build ${mode?.t === 'move' ? 'on' : ''}`}
           disabled={knights.label === 'no knights'}
-          title={knights.reason}
+          title={[knights.reason, 'Shortcut: M'].filter(Boolean).join(' ')}
           onClick={() => setMode(mode?.t === 'move' ? null : { t: 'move' })}
         >
           <span>Move knight</span>
@@ -933,14 +927,14 @@ export function ActionBar({ view, send, mode, setMode, armoryPicks }: { view: Pl
           </button>
         )}
         {mode && (
-          <button className="btn ghost" onClick={() => setMode(null)}>
+          <button className="btn ghost" onClick={() => setMode(null)} title="Shortcut: Esc">
             Cancel
           </button>
         )}
         <button className="btn ghost" disabled={!view.canUndo} onClick={() => send({ type: 'undo' })} title="Take back your last build or bank trade">
           Undo
         </button>
-        <button className="btn primary" onClick={() => send({ type: 'endTurn' })}>
+        <button className="btn primary" onClick={() => send({ type: 'endTurn' })} title="Shortcut: E">
           End turn
         </button>
       </div>

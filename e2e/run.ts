@@ -280,7 +280,7 @@ const scenarios: Scenario[] = [
       await p.click('.topbar button:has-text("Rules")');
       await p.waitForSelector('.modal.rules');
       const tabs = await p.locator('.rules-tab').count();
-      assert(tabs === 10, `ten sections (${tabs})`);
+      assert(tabs === 11, `eleven sections (${tabs})`);
       assert((await p.textContent('.rules-body'))!.includes('13 victory points'), 'turn section names the target');
       await p.click('.rules-tab:has-text("Building")');
       assert((await p.textContent('.rules-body'))!.includes('City wall'), 'costs listed');
@@ -350,6 +350,70 @@ const scenarios: Scenario[] = [
       assert(Number(remembered) > 1.4, `zoom remembered (${remembered})`);
       await p.click('button:has-text("Fit")');
       assert((await p.locator('svg.board').getAttribute('data-zoom')) === '1.00', 'fit resets');
+    },
+  },
+  {
+    name: 'keyboard shortcuts: roll, build, knights, zoom, cancel, rules, end turn; ignored while typing',
+    run: async (t) => {
+      const p = t.P[0];
+      const key = async (k: string) => {
+        await p.keyboard.press(k);
+        await sleep(150);
+      };
+      const on = () => p.locator('.btn.build.on').allTextContents();
+      // typing in a box (Augury's dice inputs) never triggers shortcuts
+      await patch(t.code, { rolled: false, 'players.0.progress': ['augury'] as ProgressId[], 'flags.augury': { red: 2, yellow: 3 } });
+      await openCard(p, 'Augury');
+      await p.locator('.card-player input').first().focus();
+      await key('r');
+      assert(!(await getState(t.code)).rolled, 'r inside an input does not roll');
+      await p.click('.card-player button[aria-label="Close"]');
+      // ? opens the rules with the shortcut list; keys do nothing while it is open; Esc closes it
+      await key('?');
+      await p.waitForSelector('.modal.rules');
+      await p.click('.rules-tab:has-text("Keyboard")');
+      const rules = (await p.textContent('.rules-body'))!;
+      assert(rules.includes('Roll the dice') && rules.includes('Zoom the board'), 'shortcuts listed in the rules');
+      if (process.env.PANGEA_SHOTS) await p.screenshot({ path: join(process.env.PANGEA_SHOTS, 'shortcuts.png') });
+      await key('r');
+      assert(!(await getState(t.code)).rolled, 'r behind the rules window does not roll');
+      await key('Escape');
+      await p.waitForSelector('.modal.rules', { state: 'detached' });
+      // R rolls (only for the player whose turn it is)
+      await t.P[1].keyboard.press('r');
+      await sleep(200);
+      assert(!(await getState(t.code)).rolled, "r on someone else's turn does nothing");
+      await key('r');
+      await waitFor(t.code, 'rolled by keyboard', (g) => g.rolled);
+      // 1-7 toggle the build buttons, only when affordable; Esc cancels
+      await patch(t.code, { 'players.0.hand': hand({ brick: 1, lumber: 1 }), 'flags.freeRoads': 0 });
+      await key('1');
+      assert((await on()).join().includes('Road'), `1 picks Road (${await on()})`);
+      assert((await p.locator('.target').count()) > 0, 'road spots shown');
+      await key('1');
+      assert((await on()).length === 0, '1 again puts Road down');
+      await key('3');
+      assert((await on()).length === 0, 'City is unaffordable, so 3 does nothing');
+      await key('1');
+      await key('Escape');
+      assert((await on()).length === 0, 'Esc cancels');
+      // M moves a knight, once you have one
+      await key('m');
+      assert((await on()).length === 0, 'no knights: m does nothing');
+      const s = await getState(t.code);
+      await patch(t.code, { [`knights.${freeNextToRoad(s, 0)}`]: knight(0, 1) });
+      await key('m');
+      assert((await on()).join().includes('Move knight'), `m picks Move knight (${await on()})`);
+      await key('Escape');
+      // + / - zoom the board
+      const svg = p.locator('svg.board');
+      await key('+');
+      assert((await svg.getAttribute('data-zoom')) === '1.40', 'plus zooms in');
+      await key('-');
+      assert((await svg.getAttribute('data-zoom')) === '1.00', 'minus zooms out');
+      // E ends the turn
+      await key('e');
+      await waitFor(t.code, 'turn ended by keyboard', (g) => g.current === 1 && !g.rolled);
     },
   },
   {

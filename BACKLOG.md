@@ -27,7 +27,7 @@ Status tags:
 
 ## Up next
 
-1. `[ready]` **Keyboard shortcuts.** R rolls, E ends the turn, 1–7 pick the build buttons
+1. `[in review: https://github.com/andrjackson/pangea-game/pull/1]` **Keyboard shortcuts.** R rolls, E ends the turn, 1–7 pick the build buttons
    (road, settlement, city, wall, knight, activate, promote), M moves a knight, + / −
    zoom the board, Esc cancels, and ? opens the rules reference. Ignore keys while
    typing in an input. List the shortcuts in the rules reference. Add an `e2e/run.ts`

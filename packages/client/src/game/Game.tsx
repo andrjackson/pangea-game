@@ -7,7 +7,8 @@ import { EndScreen } from './EndScreen';
 import { RulesReference } from './RulesReference';
 import { useAttention, useMuted } from './attention';
 import { useSoundEffects } from './sound';
-import { computeInteraction, myDecision, type Mode } from './interaction';
+import { buildOptions, computeInteraction, isMyTurn, knightReadiness, myDecision, type Mode } from './interaction';
+import { BUILD_KEYS, shortcutKey } from './shortcuts';
 import {
   ActionBar,
   DecisionPanel,
@@ -55,14 +56,6 @@ export function Game({ room }: { room: RoomState }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMode(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
   const send = useCallback(async (action: Action) => {
     try {
       await api.act(action);
@@ -73,6 +66,29 @@ export function Game({ room }: { room: RoomState }) {
       return false;
     }
   }, []);
+
+  // Keyboard shortcuts (listed in the rules reference); they do exactly what the buttons do.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = shortcutKey(e);
+      if (!key) return;
+      const toggle = (m: Mode) => setMode(mode?.t === m.t ? null : m);
+      const myTurn = isMyTurn(view);
+      let handled = true;
+      if (key === 'Escape') setMode(null);
+      else if (key === '?') setRulesOpen(true);
+      else if (key === 'r' && myTurn && !view.rolled && !e.repeat) void send({ type: 'roll' });
+      else if (key === 'e' && myTurn && view.rolled && !e.repeat) void send({ type: 'endTurn' });
+      else if (key === 'm' && myTurn && view.rolled && knightReadiness(view).label !== 'no knights') toggle({ t: 'move' });
+      else if ((BUILD_KEYS as readonly string[]).includes(key) && myTurn && view.rolled) {
+        const b = buildOptions(view)[Number(key) - 1];
+        if (b.enabled) toggle({ t: b.m });
+      } else handled = false;
+      if (handled && key !== 'Escape') e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [view, mode, send]);
 
   const interaction = useMemo(() => computeInteraction(view, mode), [view, mode]);
   const decision = myDecision(view);

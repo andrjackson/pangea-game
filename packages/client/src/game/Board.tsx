@@ -16,6 +16,7 @@ import {
 import { CityPiece, KnightPiece, RoadPiece, SettlementPiece } from '../art/civ';
 import { TerritoryPatterns, TerritoryTile } from '../art/territory';
 import { HarborMarker, NumberToken, TERRAIN_FILL, TERRAIN_NAME, TileArt } from '../art/tiles';
+import { shortcutKey } from './shortcuts';
 
 export interface Targets {
   vertices?: Set<number>;
@@ -122,6 +123,19 @@ function useZoom(box: Box) {
     };
     svg.addEventListener('wheel', onWheel, { passive: false });
     return () => svg.removeEventListener('wheel', onWheel);
+  });
+
+  // + / − keys (also = and _, so Shift isn't needed on most keyboards).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = shortcutKey(e);
+      if (key === '+' || key === '=') setZoom(zoom * 1.4);
+      else if (key === '-' || key === '_') setZoom(zoom / 1.4);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   });
 
   useEffect(() => {
@@ -415,10 +429,10 @@ export function Board({ view, targets, selected, onVertex, onEdge, onHex }: Prop
         })}
     </svg>
       <div className="zoom-controls" aria-label="Zoom">
-        <button className="btn tiny" onClick={zoomer.zoomIn} disabled={zoomer.zoom >= MAX_ZOOM} title="Zoom in (or use the mouse wheel)" aria-label="Zoom in">
+        <button className="btn tiny" onClick={zoomer.zoomIn} disabled={zoomer.zoom >= MAX_ZOOM} title="Zoom in (+ key or the mouse wheel)" aria-label="Zoom in">
           +
         </button>
-        <button className="btn tiny" onClick={zoomer.zoomOut} disabled={zoomer.zoom <= MIN_ZOOM} title="Zoom out" aria-label="Zoom out">
+        <button className="btn tiny" onClick={zoomer.zoomOut} disabled={zoomer.zoom <= MIN_ZOOM} title="Zoom out (− key)" aria-label="Zoom out">
           −
         </button>
         <button className="btn tiny" onClick={zoomer.fit} disabled={zoomer.zoom <= MIN_ZOOM} title="Show the whole island">
