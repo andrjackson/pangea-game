@@ -2,6 +2,10 @@
  * Art preview: seats players, grows a plausible mid-game board, and screenshots it.
  *
  *   npm run build && npx tsx e2e/preview.ts out.png [civ,civ,civ]
+ *
+ * PREVIEW_PAGE=1 shoots the whole page instead of just the board (PREVIEW_W / PREVIEW_H set
+ * the viewport); add PREVIEW_MY_TURN=1 to shoot it from the current player's seat after the
+ * roll, with cards, progress cards and improvements, so the build buttons are showing.
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -113,9 +117,22 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const firstCity = Number(Object.entries(s.buildings).find(([, b]) => b.owner === 0 && b.kind === 'city')![0]);
     s.buildings[firstCity].metropolis = 'trade';
     s.buildings[firstCity].wall = true;
-    await fetch(`${URL}/debug/${code}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roads: s.roads, buildings: s.buildings }) });
+    let shooter = pages[0];
+    const extra: Record<string, unknown> = {};
+    if (process.env.PREVIEW_MY_TURN) {
+      const cur = s.current;
+      shooter = pages[civs.indexOf(s.players[cur].civ)];
+      Object.assign(extra, {
+        rolled: true,
+        dice: { red: 4, yellow: 2, event: 'ship' },
+        [`players.${cur}.hand`]: { brick: 2, lumber: 1, wool: 1, grain: 2, ore: 3, paper: 1, cloth: 2, coin: 0 },
+        [`players.${cur}.progress`]: ['augury', 'canals', 'tribute'],
+        [`players.${cur}.improvements`]: { science: 3, trade: 1, politics: 0 },
+      });
+    }
+    await fetch(`${URL}/debug/${code}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roads: s.roads, buildings: s.buildings, ...extra }) });
     await sleep(500);
-    if (process.env.PREVIEW_PAGE) await pages[0].screenshot({ path: out });
+    if (process.env.PREVIEW_PAGE) await shooter.screenshot({ path: out });
     else await pages[0].locator('.board').screenshot({ path: out });
     console.log('wrote', out);
   } finally {

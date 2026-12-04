@@ -401,6 +401,34 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'compact layout: on a short screen the dock slims down and the board grows',
+    run: async (t) => {
+      const p = t.P[0];
+      await patch(t.code, { rolled: true, 'players.0.hand': hand({ brick: 2, lumber: 2, ore: 1, paper: 1 }) });
+      await p.waitForSelector('.btn.build:has-text("Road")');
+      const measure = () =>
+        p.evaluate(() => ({
+          dock: document.querySelector('.dock')!.getBoundingClientRect().height,
+          board: document.querySelector('svg.board')!.getBoundingClientRect().height,
+          costShown: getComputedStyle(document.querySelector('.btn.build .cost')!).display !== 'none',
+          abilityShown: getComputedStyle(document.querySelector('.track-ability')!).display !== 'none',
+        }));
+      const tall = await measure();
+      assert(tall.costShown && tall.abilityShown, 'full layout at 900px tall shows costs and abilities');
+      await p.setViewportSize({ width: 1366, height: 768 });
+      await sleep(200);
+      const short = await measure();
+      assert(!short.costShown && !short.abilityShown, 'compact layout hides cost rows and ability text');
+      assert(short.dock <= 130, `dock is compact (${Math.round(short.dock)}px, was ${Math.round(tall.dock)}px)`);
+      assert(short.board / 768 > 0.7, `board gets most of the height (${Math.round(short.board)}px)`);
+      assert((await p.locator('.btn.build .knight-ready').isVisible()), 'knight readiness still shown');
+      // everything still works: build a road from the compact dock
+      await p.click('.btn.build:has-text("Road")');
+      await p.locator('.target').first().click({ force: true });
+      await waitFor(t.code, 'road built', (g) => Object.values(g.roads).filter((o) => o === 0).length === 3);
+    },
+  },
+  {
     name: 'rejoin: a lost device gets its seat back by link; switching device signs out the old one',
     run: async (t) => {
       // Cy's laptop dies.

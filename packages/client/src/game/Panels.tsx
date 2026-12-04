@@ -720,11 +720,9 @@ export function Improvements({ view, send, setMode }: { view: PlayerView; send: 
         return (
           <div key={t} className="track" style={{ ['--track' as string]: info.color }}>
             <div className="track-head">
-              <b>{info.name}</b>
-              <span className="muted small">
-                {level >= 3 ? info.ability : `L3: ${info.ability}`}
-                {view.metropolis[t] !== null && ` · Metropolis: ${nameOf(view, view.metropolis[t]!)}`}
-              </span>
+              <b title={`${info.ability}: ${info.abilityText}`}>{info.name}</b>
+              <span className="muted small track-ability">{level >= 3 ? info.ability : `L3: ${info.ability}`}</span>
+              {view.metropolis[t] !== null && <span className="muted small track-metro">Metropolis: {nameOf(view, view.metropolis[t]!)}</span>}
             </div>
             <div className="track-pips">
               {[1, 2, 3, 4, 5].map((i) => (
