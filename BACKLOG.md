@@ -32,7 +32,7 @@ Status tags:
    zoom the board, Esc cancels, and ? opens the rules reference. Ignore keys while
    typing in an input. List the shortcuts in the rules reference. Add an `e2e/run.ts`
    scenario.
-2. `[ready]` **Compact layout for short screens.** On a 1366×768 laptop the bottom panel
+2. `[in review: https://github.com/andrjackson/pangea-game/pull/2]` **Compact layout for short screens.** On a 1366×768 laptop the bottom panel
    (hand, improvements, actions) takes about a quarter of the height. Below ~820px tall,
    make it more compact (smaller card chips, improvements as one row per track with no
    ability text, build buttons without cost rows) so the board gets the space. Check it
