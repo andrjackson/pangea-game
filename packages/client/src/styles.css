@@ -914,6 +914,90 @@ input {
   justify-content: flex-end;
 }
 
+/* Short screens (e.g. 1366×768 laptops): a slimmer dock so the board keeps the height. */
+@media (max-height: 820px) {
+  .dock {
+    gap: 10px;
+    padding: 5px 10px;
+  }
+  .dock-left {
+    gap: 4px;
+  }
+  .hand-cards {
+    gap: 4px;
+  }
+  .hand-card {
+    width: 42px;
+    height: 48px;
+    border-radius: 6px;
+  }
+  .hand-card svg {
+    width: 20px;
+    height: 20px;
+  }
+  .hand-n {
+    font-size: 14px;
+  }
+  .hand-label {
+    font-size: 9px;
+  }
+  .progress-card {
+    font-size: 12px;
+    padding: 3px 8px;
+    border-top-width: 4px;
+  }
+  /* improvements: one row per track (name, pips, button); the ability is on the name's tooltip */
+  .tracks {
+    gap: 4px;
+  }
+  .track {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .track-head b {
+    width: 58px;
+  }
+  .track-ability {
+    display: none;
+  }
+  .track-pips .btn {
+    margin-left: 4px;
+  }
+  /* build buttons on one line without cost rows (knight readiness stays); turn buttons beside them */
+  .actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .btn.build {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .btn.build .cost {
+    display: none;
+  }
+  .btn.build .cost.knight-ready {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10px;
+  }
+  .turn-buttons {
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .btn.big {
+    padding: 8px 22px;
+    font-size: 16px;
+  }
+}
+
 /* buttons on dark backgrounds */
 .dock .btn.ghost,
 .lobby-actions .btn.ghost {
